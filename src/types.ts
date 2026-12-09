@@ -84,14 +84,60 @@ export interface Attempt {
   ok: boolean;
 }
 
-/** Формат файлу експорту. Версія 1 — лише V1 (без помилок і відповідей). */
+// ---- Словник ----
+
+export type CardKind = 'word' | 'cloze' | 'chunk' | 'grammar';
+
+/** Картка «Словника». Завжди з реченням із контексту (принцип 6). */
+export interface Card {
+  id: string;
+  kind: CardKind;
+  /** Слово / фраза (для cloze — те, що ховаємо в реченні; для grammar — правильне речення). */
+  front: string;
+  /** Речення з контексту. */
+  sentence: string;
+  /** Переклад слова / фрази українською. */
+  translation: string;
+  /** Переклад усього речення (необов'язково). */
+  sentenceTranslation?: string;
+  imageUrl?: string;
+  /** Автор + ліцензія картинки (Openverse, OpenMoji, Commons). */
+  imageAttribution?: string;
+  /** Лише CC BY / CC BY-SA / суспільне надбання. */
+  audioUrl?: string;
+  source?: string; // 'own' | 'anki' | 'grammar' | 'tatoeba' | …
+  sourceUrl?: string;
+  license?: string;
+  author?: string;
+  tags: string[];
+  /** Стан картки ts-fsrs (дати — рядками ISO). */
+  fsrs: unknown;
+  /** Коли показати наступного разу (ISO) — копія з fsrs для сортування. */
+  due: string;
+  createdAt: string;
+}
+
+/** Одна відповідь у повторах: 1 — знову, 2 — важко, 3 — добре, 4 — легко. */
+export interface Review {
+  id: string;
+  cardId: string;
+  date: string; // YYYY-MM-DD
+  at: string; // ISO
+  rating: 1 | 2 | 3 | 4;
+  /** Картку показали вперше. */
+  wasNew: boolean;
+}
+
+/** Формат файлу експорту. Версія 1 — лише V1, 2 — з помилками, 3 — зі словником. */
 export interface ExportFile {
   app: 'english-path';
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   exportedAt: string;
   sessions: Session[];
   days: DayPlan[];
   errors?: ErrorEntry[];
   attempts?: Attempt[];
+  cards?: Card[];
+  reviews?: Review[];
   meta: Record<string, unknown>;
 }

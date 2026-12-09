@@ -18,6 +18,7 @@ import { fill, h, toast } from '../ui.ts';
 import { icon } from '../icons.ts';
 import { SESSION_HINTS, SESSION_NAMES, startRepeat, startTopicSession, type SessionNo } from './drill.ts';
 import { colored, formulaLegend, speakButton } from './grammar-ui.ts';
+import { addCardsIfNew } from './words.ts';
 
 type Done = Record<string, Record<string, number>>;
 
@@ -160,6 +161,19 @@ async function renderTopic(root: HTMLElement, topic: Topic): Promise<void> {
       h('ul', { class: 'chunks' },
         ...topic.chunks.map(([en, uk]) => h('li', {}, h('span', {}, h('strong', {}, en), h('br'), h('span', { class: 'muted' }, uk)), speakButton(en))),
       ),
+      h('button', {
+        class: 'btn wide',
+        onclick: async () => {
+          const n = await addCardsIfNew(topic.chunks.map(([en, uk]) => ({
+            kind: 'chunk' as const,
+            front: en,
+            sentence: en,
+            translation: uk,
+            tags: ['chunk', `grammar-${topic.week}`],
+          })));
+          toast(n ? `Додано в Словник: ${n}` : 'Ці фрази вже є в Словнику');
+        },
+      }, 'Додати фрази в Словник'),
     ),
     isCurrent && nextTopic
       ? h('button', {
@@ -221,6 +235,20 @@ async function renderErrors(root: HTMLElement): Promise<void> {
               e.uk ? h('p', { class: 'muted small' }, e.uk) : null,
               h('p', { class: 'small' }, h('span', { class: 'muted' }, 'Було: '), e.sentenceWrong),
               h('p', {}, h('span', { class: 'muted small' }, 'Правильно: '), h('strong', {}, e.sentenceRight), speakButton(e.sentenceRight)),
+              h('button', {
+                class: 'link-btn',
+                onclick: async () => {
+                  const n = await addCardsIfNew([{
+                    kind: 'grammar',
+                    front: e.sentenceRight,
+                    sentence: e.sentenceRight,
+                    translation: e.uk ?? e.sentenceRight,
+                    tags: ['grammar', e.tag],
+                    source: 'grammar',
+                  }]);
+                  toast(n ? 'Додано в Словник' : 'Уже є в Словнику');
+                },
+              }, 'У Словник (картка)'),
             ),
           ),
         )

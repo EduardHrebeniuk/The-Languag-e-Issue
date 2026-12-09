@@ -1,7 +1,7 @@
 {
   "name": "english-path",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,5 +12,8 @@
   "devDependencies": {
     "typescript": "^7.0.2",
     "vite": "^8.4.2"
+  },
+  "dependencies": {
+    "ts-fsrs": "^6.0.1"
   }
 }
