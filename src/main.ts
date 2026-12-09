@@ -1,6 +1,6 @@
 // Вхідна точка: перемикання сторінок, таймер, офлайн-режим.
 import './style.css';
-import { askPersistentStorage } from './db.ts';
+import { askPersistentStorage, setOnBlocked } from './db.ts';
 import { renderData } from './pages/data.ts';
 import { renderGrammar } from './pages/grammar.ts';
 import { renderWords } from './pages/words.ts';
@@ -13,7 +13,7 @@ import { renderResources } from './pages/resources.ts';
 import { renderToday, tickToday } from './pages/today.ts';
 import { checkTimer, loadTimer, timerState } from './timer.ts';
 import { icon, isIconName } from './icons.ts';
-import { toast } from './ui.ts';
+import { h, toast } from './ui.ts';
 
 const root = document.getElementById('app')!;
 const routes = ['today', 'grammar', 'words', 'reader', 'more', 'library', 'stats', 'resources', 'data'] as const;
@@ -69,10 +69,29 @@ function drawNavIcons(): void {
   });
 }
 
+/** Замість порожнього екрана — зрозуміле повідомлення і кнопка «Перезавантажити». */
+function showProblem(text: string): void {
+  root.replaceChildren(
+    h('section', { class: 'card' },
+      h('h2', {}, 'Застосунок оновлюється'),
+      h('p', {}, text),
+      h('button', { class: 'btn primary wide', onclick: () => location.reload() }, 'Перезавантажити'),
+    ),
+  );
+}
+
 async function start(): Promise<void> {
   drawNavIcons();
-  await loadTimer();
-  await render();
+  setOnBlocked(() =>
+    showProblem('Відкрита ще одна вкладка зі старою версією English Path. Закрий її (або онови) — і натисни «Перезавантажити». Дані на місці.'),
+  );
+  try {
+    await loadTimer();
+    await render();
+  } catch (err) {
+    showProblem(`Щось пішло не так під час запуску. ${err instanceof Error ? err.message : ''}`);
+    return;
+  }
   window.addEventListener('hashchange', () => void render());
   setInterval(() => void tick(), 1000);
   // Повернулися до вкладки (або нова доба) — оновити екран.
@@ -89,8 +108,18 @@ void start();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
+    // updateViaCache: 'none' — браузер завжди перевіряє свіжий sw.js, а не з кешу.
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {
       /* без офлайну теж працює */
+    });
+    // Нова версія застосунку стала активною — один раз перезавантажуємо сторінку,
+    // щоб не змішувати старий і новий код.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded) return;
+      reloaded = true;
+      location.reload();
     });
   });
 }

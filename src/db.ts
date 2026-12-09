@@ -58,10 +58,27 @@ function open(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains('library')) db.createObjectStore('library', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('levels')) db.createObjectStore('levels', { keyPath: 'date' });
     };
-    req.onsuccess = () => resolve(req.result);
+    // Інша вкладка зі старою версією застосунку тримає базу — оновлення бази чекає.
+    req.onblocked = () => onBlocked?.();
+    req.onsuccess = () => {
+      const db = req.result;
+      // Нова версія застосунку в іншій вкладці хоче оновити базу: відпускаємо її й перезавантажуємось.
+      db.onversionchange = () => {
+        db.close();
+        location.reload();
+      };
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
   });
   return dbPromise;
+}
+
+let onBlocked: (() => void) | undefined;
+
+/** Що показати, якщо база чекає, поки закриються старі вкладки. */
+export function setOnBlocked(fn: () => void): void {
+  onBlocked = fn;
 }
 
 function wrap<T>(req: IDBRequest<T>): Promise<T> {
