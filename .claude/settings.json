@@ -1,0 +1,6 @@
+{
+  "extraKnownMarketplaces": {
+    "prompt-master": { "source": { "source": "github", "repo": "EduardHrebeniuk/prompt-master" } }
+  },
+  "enabledPlugins": { "prompt-master@prompt-master": true }
+}
