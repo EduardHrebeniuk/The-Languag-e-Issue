@@ -13,7 +13,9 @@ export interface LrpgFile {
 }
 
 export function buildFile(sessions: Session[], device: Device, now: Date = new Date()): LrpgFile {
+  // Лише блоки цього пристрою: блоки з іншого пристрою (прийшли синхронізацією) він передає сам.
   const blocks = sessions
+    .filter((s) => (s.device ?? device) === device)
     .map(({ id, at, date, block, type, minutes, source }) => ({
       id,
       // Старі блоки без часу — полудень їхнього дня (місцевий час).
@@ -33,4 +35,9 @@ export function toBase64(text: string): string {
   let bin = '';
   for (const b of new TextEncoder().encode(text)) bin += String.fromCharCode(b);
   return btoa(bin);
+}
+
+/** Зворотне до toBase64 (GitHub віддає base64 з переносами рядків — atob їх пропускає). */
+export function fromBase64(b64: string): string {
+  return new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
 }
