@@ -23,6 +23,7 @@ import {
 import { dateKey } from '../logic/day.ts';
 import type { ErrorEntry, ErrorTag, ExerciseKind } from '../types.ts';
 import { fill, h } from '../ui.ts';
+import { icon } from '../icons.ts';
 import { colored, formulaLegend, speakButton, tile } from './grammar-ui.ts';
 
 export type SessionNo = 1 | 2 | 3;
@@ -417,7 +418,7 @@ async function finish(root: HTMLElement, st: RunState): Promise<void> {
   const empty = st.steps.length === 0;
   fill(root,
     h('section', { class: 'card done-card' },
-      h('div', { class: 'done-icon', 'aria-hidden': 'true' }, empty ? '🌿' : '✓'),
+      h('div', { class: 'done-icon' }, icon(empty ? 'sprout' : 'check')),
       h('h1', {}, empty ? 'Немає чого повторювати' : 'Сесію завершено'),
       empty
         ? h('p', {}, `Усі помилки вже складено правильно ${FIX_TARGET} рази.`)

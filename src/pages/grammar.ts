@@ -15,6 +15,7 @@ import {
 } from '../logic/grammar.ts';
 import type { ErrorTag } from '../types.ts';
 import { fill, h, toast } from '../ui.ts';
+import { icon } from '../icons.ts';
 import { SESSION_HINTS, SESSION_NAMES, startRepeat, startTopicSession, type SessionNo } from './drill.ts';
 import { colored, formulaLegend, speakButton } from './grammar-ui.ts';
 
@@ -138,7 +139,7 @@ async function renderTopic(root: HTMLElement, topic: Topic): Promise<void> {
       ...([1, 2, 3] as SessionNo[]).map((n) =>
         h('li', {},
           h('a', { class: `session ${(w[n] ?? 0) > 0 ? 'done' : ''}`, href: `#/grammar/${topic.week}/${n}` },
-            h('span', { class: 'check', 'aria-hidden': 'true' }, (w[n] ?? 0) > 0 ? '✓' : String(n)),
+            h('span', { class: 'check', 'aria-hidden': 'true' }, (w[n] ?? 0) > 0 ? icon('check') : String(n)),
             h('span', {},
               h('span', { class: 'block-title' }, SESSION_NAMES[n]),
               h('span', { class: 'muted small' }, SESSION_HINTS[n], (w[n] ?? 0) > 0 ? ` Зроблено: ${w[n]}.` : ''),
@@ -215,7 +216,7 @@ async function renderErrors(root: HTMLElement): Promise<void> {
                     await deleteError(e.id);
                     void renderErrors(root);
                   },
-                }, '×'),
+                }, icon('close')),
               ),
               e.uk ? h('p', { class: 'muted small' }, e.uk) : null,
               h('p', { class: 'small' }, h('span', { class: 'muted' }, 'Було: '), e.sentenceWrong),
