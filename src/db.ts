@@ -13,6 +13,8 @@ import type {
   Session,
   WordStatus,
 } from './types.ts';
+import type { Device } from './logic/lrpg.ts';
+import { SYNC_META, SYNC_STORES, fingerprint, toData, type LocalOp, type SyncData } from './logic/sync-merge.ts';
 
 const DB_NAME = 'english-path';
 const DB_VERSION = 4;
@@ -105,20 +107,38 @@ export async function sessionsOn(date: string): Promise<Session[]> {
 }
 
 export async function addSession(s: Session): Promise<void> {
-  await wrap((await store('sessions', 'readwrite')).put({ at: new Date().toISOString(), ...s }));
+  await wrap((await store('sessions', 'readwrite')).put({ at: new Date().toISOString(), ...(deviceTag ? { device: deviceTag } : {}), ...s }));
   onSessions?.();
+  changed();
 }
 
 export async function deleteSession(id: string): Promise<void> {
   await wrap((await store('sessions', 'readwrite')).delete(id));
   onSessions?.();
+  changed();
 }
 
 let onSessions: (() => void) | undefined;
+let onChange: (() => void) | undefined;
+let deviceTag: Device | undefined;
 
 /** Блоки змінились — передати їх у Life RPG. */
 export function setOnSessionsChanged(fn: () => void): void {
   onSessions = fn;
+}
+
+/** Будь-які дані змінились — синхронізувати з іншим пристроєм. */
+export function setOnDataChanged(fn: () => void): void {
+  onChange = fn;
+}
+
+/** На якому пристрої записано новий блок (щоб у Life RPG кожен блок рахувався один раз). */
+export function setDeviceTag(d: Device | undefined): void {
+  deviceTag = d;
+}
+
+function changed(): void {
+  onChange?.();
 }
 
 // ---- Тип дня ----
@@ -129,6 +149,7 @@ export async function allDays(): Promise<DayPlan[]> {
 
 export async function setDay(plan: DayPlan): Promise<void> {
   await wrap((await store('days', 'readwrite')).put(plan));
+  changed();
 }
 
 // ---- Журнал помилок і відповіді ----
@@ -139,10 +160,12 @@ export async function allErrors(): Promise<ErrorEntry[]> {
 
 export async function putError(e: ErrorEntry): Promise<void> {
   await wrap((await store('errors', 'readwrite')).put(e));
+  changed();
 }
 
 export async function deleteError(id: string): Promise<void> {
   await wrap((await store('errors', 'readwrite')).delete(id));
+  changed();
 }
 
 export async function allAttempts(): Promise<Attempt[]> {
@@ -151,6 +174,7 @@ export async function allAttempts(): Promise<Attempt[]> {
 
 export async function addAttempt(a: Attempt): Promise<void> {
   await wrap((await store('attempts', 'readwrite')).put(a));
+  changed();
 }
 
 // ---- Словник ----
@@ -165,6 +189,7 @@ export async function getCard(id: string): Promise<Card | undefined> {
 
 export async function putCard(c: Card): Promise<void> {
   await wrap((await store('cards', 'readwrite')).put(c));
+  changed();
 }
 
 /** Додає багато карток однією транзакцією (імпорт з Anki). */
@@ -174,7 +199,10 @@ export async function putCards(cards: Card[]): Promise<void> {
     const tx = db.transaction('cards', 'readwrite');
     const st = tx.objectStore('cards');
     cards.forEach((c) => st.put(c));
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => {
+      resolve();
+      changed();
+    };
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
   });
@@ -182,6 +210,7 @@ export async function putCards(cards: Card[]): Promise<void> {
 
 export async function deleteCard(id: string): Promise<void> {
   await wrap((await store('cards', 'readwrite')).delete(id));
+  changed();
 }
 
 export async function allReviews(): Promise<Review[]> {
@@ -195,7 +224,10 @@ export async function saveReview(card: Card, review: Review): Promise<void> {
     const tx = db.transaction(['cards', 'reviews'], 'readwrite');
     tx.objectStore('cards').put(card);
     tx.objectStore('reviews').put(review);
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => {
+      resolve();
+      changed();
+    };
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
   });
@@ -209,10 +241,12 @@ async function getAll<T>(name: StoreName): Promise<T[]> {
 
 async function put(name: StoreName, value: unknown): Promise<void> {
   await wrap((await store(name, 'readwrite')).put(value));
+  changed();
 }
 
 async function remove(name: StoreName, key: string): Promise<void> {
   await wrap((await store(name, 'readwrite')).delete(key));
+  changed();
 }
 
 export const allWordStatuses = () => getAll<WordStatus>('words');
@@ -225,7 +259,10 @@ export async function putWordStatuses(list: WordStatus[]): Promise<void> {
     const tx = db.transaction('words', 'readwrite');
     const st = tx.objectStore('words');
     list.forEach((w) => st.put(w));
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => {
+      resolve();
+      changed();
+    };
     tx.onerror = () => reject(tx.error);
   });
 }
@@ -253,6 +290,7 @@ export async function setMeta(key: string, value: unknown): Promise<void> {
   const st = await store('meta', 'readwrite');
   if (value === undefined) await wrap(st.delete(key));
   else await wrap(st.put(value, key));
+  if ((SYNC_META as readonly string[]).includes(key)) changed();
 }
 
 async function allMeta(): Promise<Record<string, unknown>> {
@@ -265,6 +303,63 @@ async function allMeta(): Promise<Record<string, unknown>> {
     if (!k.startsWith('lrpg')) out[k] = values[i];
   });
   return out;
+}
+
+// ---- Синхронізація між пристроями ----
+
+/** Усі дані, що синхронізуються, у вигляді «розділ → ключ → запис». */
+export async function readSyncData(): Promise<SyncData> {
+  const lists: Record<string, unknown[]> = {};
+  for (const name of SYNC_STORES) lists[name] = await getAll(name);
+  const meta: Record<string, unknown> = {};
+  for (const k of SYNC_META) meta[k] = await getMeta(k);
+  return toData(lists, meta);
+}
+
+/**
+ * Записує в базу результат злиття однією транзакцією.
+ * Якщо запис тут встиг змінитись, поки йшла синхронізація, — не чіпаємо його (поїде наступного разу).
+ * Повертає, скільки записів пропущено.
+ */
+export async function applySyncOps(ops: LocalOp[]): Promise<number> {
+  if (!ops.length) return 0;
+  const db = await open();
+  let skipped = 0;
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([...SYNC_STORES, 'meta'], 'readwrite');
+    for (const op of ops) {
+      const st = tx.objectStore(op.part);
+      const req = st.get(op.key);
+      req.onsuccess = () => {
+        const now = req.result as unknown;
+        const same = now === undefined ? op.was === undefined : op.was !== undefined && fingerprint(now) === fingerprint(op.was);
+        if (!same) {
+          skipped++;
+          return;
+        }
+        if (op.value === undefined) st.delete(op.key);
+        else if (op.part === 'meta') st.put(op.value, op.key);
+        else st.put(op.value);
+      };
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+  return skipped;
+}
+
+/** Старі блоки без позначки пристрою — зроблені тут (до синхронізації кожен пристрій бачив лише свої). */
+export async function tagOwnSessions(device: Device): Promise<void> {
+  const list = (await allSessions()).filter((s) => !s.device);
+  if (!list.length) return;
+  const db = await open();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('sessions', 'readwrite');
+    list.forEach((s) => tx.objectStore('sessions').put({ ...s, device }));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
 }
 
 // ---- Експорт / імпорт ----

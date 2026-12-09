@@ -1,7 +1,7 @@
 // Вхідна точка: перемикання сторінок, таймер, офлайн-режим.
 import './style.css';
-import { askPersistentStorage, setOnBlocked, setOnSessionsChanged } from './db.ts';
-import { markDirty, syncLrpg } from './lrpg-sync.ts';
+import { askPersistentStorage, setOnBlocked, setOnDataChanged, setOnSessionsChanged } from './db.ts';
+import { markDirty, scheduleSync, setOnRemoteApplied, syncNow } from './lrpg-sync.ts';
 import { renderData } from './pages/data.ts';
 import { renderGrammar } from './pages/grammar.ts';
 import { renderWords } from './pages/words.ts';
@@ -23,6 +23,7 @@ const routes = ['today', 'lesson', 'grammar', 'words', 'reader', 'more', 'librar
 /** Розділи без власної кнопки в меню підсвічують кнопку «Ще». */
 const UNDER_MORE: Route[] = ['library', 'stats', 'resources', 'data', 'level'];
 type Route = (typeof routes)[number];
+const REFRESH_ON_SYNC: Route[] = ['today', 'more', 'stats', 'data', 'library'];
 
 /** Частини адреси після #/: '#/grammar/4/1' → ['grammar', '4', '1']. */
 function hashParts(): string[] {
@@ -106,11 +107,20 @@ async function start(): Promise<void> {
   document.addEventListener('visibilitychange', () => {
     // Лише «Сьогодні»: інакше вправа, яку робиш, почалася б спочатку.
     if (document.visibilityState === 'visible') void tick().then(() => (currentRoute() === 'today' ? render() : undefined));
+    // І повернулись, і згорнули — синхронізувати з іншим пристроєм.
+    syncNow();
   });
   void askPersistentStorage();
   setOnSessionsChanged(() => void markDirty());
-  void syncLrpg();
-  window.addEventListener('online', () => void syncLrpg());
+  setOnDataChanged(scheduleSync);
+  // Прийшли дані з іншого пристрою — перемалювати екрани, де немає вправи в процесі.
+  setOnRemoteApplied(() => {
+    if (REFRESH_ON_SYNC.includes(currentRoute())) void render();
+  });
+  syncNow();
+  window.addEventListener('online', syncNow);
+  // Вкладка довго відкрита на ПК — раз на 5 хвилин забирати зміни з телефона.
+  setInterval(() => document.visibilityState === 'visible' && syncNow(), 5 * 60_000);
   // Завантажити модуль повторів заздалегідь, щоб він потрапив у кеш для офлайну.
   setTimeout(() => void scheduler(), 3000);
 }

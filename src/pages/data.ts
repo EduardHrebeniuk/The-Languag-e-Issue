@@ -13,6 +13,7 @@ export async function renderData(root: HTMLElement): Promise<void> {
   const lastExport = await getMeta<string>('lastExport');
   const lrpg = await getLrpg();
   const lrpgStatus = await getMeta<LrpgStatus>('lrpgStatus');
+  const syncStatus = await getMeta<LrpgStatus>('lrpgSyncStatus');
   const token = h('input', { class: 'input', type: 'password', autocomplete: 'off', placeholder: lrpg?.token ? 'збережено — встав новий, щоб замінити' : 'github_pat_…' }) as HTMLInputElement;
   const repo = h('input', { class: 'input', value: lrpg ? `${lrpg.owner}/${lrpg.repo}` : 'EduardHrebeniuk/life-rpg-data' }) as HTMLInputElement;
   const device = h('select', { class: 'input' },
@@ -69,7 +70,7 @@ export async function renderData(root: HTMLElement): Promise<void> {
     ),
     h('section', { class: 'card' },
       h('h2', {}, 'Резервна копія'),
-      h('p', {}, 'Усі дані зберігаються лише в цьому браузері. Збережи файл-копію, щоб не втратити прогрес або перенести його на інший пристрій.'),
+      h('p', {}, 'Дані зберігаються в цьому браузері (а з синхронізацією — ще й у твоєму репозиторії GitHub). Файл-копія — запасний варіант.'),
       h('div', { class: 'row' },
         h('button', { class: 'btn primary', onclick: () => void doExport(root) }, 'Зберегти у файл'),
         h('button', { class: 'btn', onclick: () => fileInput.click() }, 'Відновити з файлу'),
@@ -78,8 +79,9 @@ export async function renderData(root: HTMLElement): Promise<void> {
       h('p', { class: 'muted small' }, lastExport ? `Остання копія: ${new Date(lastExport).toLocaleString('uk-UA')}` : 'Копію ще не зберігали.'),
     ),
     h('section', { class: 'card' },
-      h('h2', {}, 'Life RPG'),
-      h('p', {}, 'Після кожного блоку заняття самі передаються в Life RPG через твій приватний репозиторій GitHub.'),
+      h('h2', {}, 'Телефон ↔ ПК і Life RPG'),
+      h('p', {}, 'Усі дані (блоки, слова, повтори, помилки, етап) самі синхронізуються між телефоном і ПК через твій приватний репозиторій GitHub. Блоки цього пристрою також передаються в Life RPG.'),
+      h('p', { class: 'muted small' }, 'Один раз встав той самий токен на кожному пристрої й обери, який це пристрій. Далі нічого робити не треба.'),
       h('label', { class: 'small', style: 'display:block;margin-top:.5rem' }, 'Токен GitHub (доступ лише до цього репозиторію, Contents: read and write)', token),
       h('label', { class: 'small', style: 'display:block;margin-top:.5rem' }, 'Репозиторій', repo),
       h('label', { class: 'small', style: 'display:block;margin-top:.5rem' }, 'Цей пристрій', device),
@@ -94,9 +96,10 @@ export async function renderData(root: HTMLElement): Promise<void> {
             await syncLrpg();
             void renderData(root);
           },
-        }, 'Зберегти й передати'),
+        }, 'Зберегти й синхронізувати'),
       ),
-      h('p', { class: 'muted small' }, lrpgStatus ? `${lrpgStatus.text} · ${new Date(lrpgStatus.at).toLocaleString('uk-UA')}` : 'Ще не передавали.'),
+      h('p', { class: 'muted small' }, syncStatus ? `Синхронізація: ${syncStatus.text} · ${new Date(syncStatus.at).toLocaleString('uk-UA')}` : 'Синхронізації ще не було.'),
+      h('p', { class: 'muted small' }, lrpgStatus ? `Life RPG: ${lrpgStatus.text} · ${new Date(lrpgStatus.at).toLocaleString('uk-UA')}` : 'У Life RPG ще не передавали.'),
     ),
     h('section', { class: 'card soft small' },
       h('p', {}, 'Без сповіщень, без стріків, без боргу. Пропущене не переноситься.'),
