@@ -1,11 +1,36 @@
 // Сховище в браузері (IndexedDB). Дані живуть лише на цьому пристрої,
 // тому є експорт/імпорт у JSON-файл — це і є резервна копія.
-import type { Attempt, Card, DayPlan, ErrorEntry, ExportFile, Review, Session } from './types.ts';
+import type {
+  Attempt,
+  Card,
+  DayPlan,
+  ErrorEntry,
+  ExportFile,
+  LevelCheck,
+  LibraryItem,
+  ReaderText,
+  Review,
+  Session,
+  WordStatus,
+} from './types.ts';
 
 const DB_NAME = 'english-path';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
-type StoreName = 'sessions' | 'days' | 'meta' | 'errors' | 'attempts' | 'cards' | 'reviews';
+type StoreName =
+  | 'sessions'
+  | 'days'
+  | 'meta'
+  | 'errors'
+  | 'attempts'
+  | 'cards'
+  | 'reviews'
+  | 'words'
+  | 'texts'
+  | 'library'
+  | 'levels';
+
+const LIST_STORES = ['sessions', 'days', 'errors', 'attempts', 'cards', 'reviews', 'words', 'texts', 'library', 'levels'] as const;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -27,6 +52,11 @@ function open(): Promise<IDBDatabase> {
       // V3: картки «Словника» і відповіді в повторах.
       if (!db.objectStoreNames.contains('cards')) db.createObjectStore('cards', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('reviews')) db.createObjectStore('reviews', { keyPath: 'id' });
+      // V4: статуси слів, тексти Читалки, Бібліотека, перевірки рівня.
+      if (!db.objectStoreNames.contains('words')) db.createObjectStore('words', { keyPath: 'lemma' });
+      if (!db.objectStoreNames.contains('texts')) db.createObjectStore('texts', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('library')) db.createObjectStore('library', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('levels')) db.createObjectStore('levels', { keyPath: 'date' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -145,6 +175,48 @@ export async function saveReview(card: Card, review: Review): Promise<void> {
   });
 }
 
+// ---- Читалка, Бібліотека, рівень ----
+
+async function getAll<T>(name: StoreName): Promise<T[]> {
+  return wrap((await store(name)).getAll() as IDBRequest<T[]>);
+}
+
+async function put(name: StoreName, value: unknown): Promise<void> {
+  await wrap((await store(name, 'readwrite')).put(value));
+}
+
+async function remove(name: StoreName, key: string): Promise<void> {
+  await wrap((await store(name, 'readwrite')).delete(key));
+}
+
+export const allWordStatuses = () => getAll<WordStatus>('words');
+export const putWordStatus = (w: WordStatus) => put('words', w);
+
+/** Позначає багато слів одним записом (кнопка «решту — знаю»). */
+export async function putWordStatuses(list: WordStatus[]): Promise<void> {
+  const db = await open();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('words', 'readwrite');
+    const st = tx.objectStore('words');
+    list.forEach((w) => st.put(w));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export const allTexts = () => getAll<ReaderText>('texts');
+export const getText = async (id: string) => wrap((await store('texts')).get(id) as IDBRequest<ReaderText | undefined>);
+export const putText = (t: ReaderText) => put('texts', t);
+export const deleteText = (id: string) => remove('texts', id);
+
+export const allLibrary = () => getAll<LibraryItem>('library');
+export const putLibraryItem = (i: LibraryItem) => put('library', i);
+export const deleteLibraryItem = (id: string) => remove('library', id);
+
+export const allLevels = () => getAll<LevelCheck>('levels');
+export const putLevel = (l: LevelCheck) => put('levels', l);
+export const deleteLevel = (date: string) => remove('levels', date);
+
 // ---- Різне (етап, таймер) ----
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {
@@ -172,7 +244,7 @@ async function allMeta(): Promise<Record<string, unknown>> {
 export async function exportAll(): Promise<ExportFile> {
   return {
     app: 'english-path',
-    version: 3,
+    version: 4,
     exportedAt: new Date().toISOString(),
     sessions: await allSessions(),
     days: await allDays(),
@@ -180,6 +252,10 @@ export async function exportAll(): Promise<ExportFile> {
     attempts: await allAttempts(),
     cards: await allCards(),
     reviews: await allReviews(),
+    words: await allWordStatuses(),
+    texts: await allTexts(),
+    library: await allLibrary(),
+    levels: await allLevels(),
     meta: await allMeta(),
   };
 }
@@ -190,7 +266,7 @@ export function validateExport(data: unknown): ExportFile {
   if (!d || typeof d !== 'object' || d.app !== 'english-path') {
     throw new Error('Це не файл резервної копії English Path.');
   }
-  if (d.version !== 1 && d.version !== 2 && d.version !== 3) throw new Error(`Невідома версія файлу: ${String(d.version)}.`);
+  if (![1, 2, 3, 4].includes(d.version as number)) throw new Error(`Невідома версія файлу: ${String(d.version)}.`);
   if (!Array.isArray(d.sessions) || !Array.isArray(d.days)) {
     throw new Error('У файлі бракує розділів sessions або days.');
   }
@@ -199,7 +275,7 @@ export function validateExport(data: unknown): ExportFile {
       throw new Error('У файлі є пошкоджений запис блоку.');
     }
   }
-  for (const key of ['errors', 'attempts', 'cards', 'reviews'] as const) {
+  for (const key of ['errors', 'attempts', 'cards', 'reviews', 'words', 'texts', 'library', 'levels'] as const) {
     if (d[key] !== undefined && !Array.isArray(d[key])) throw new Error(`Розділ ${key} пошкоджено.`);
   }
   for (const c of d.cards ?? []) {
@@ -213,6 +289,10 @@ export function validateExport(data: unknown): ExportFile {
     attempts: d.attempts ?? [],
     cards: d.cards ?? [],
     reviews: d.reviews ?? [],
+    words: d.words ?? [],
+    texts: d.texts ?? [],
+    library: d.library ?? [],
+    levels: d.levels ?? [],
     meta: d.meta ?? {},
   } as ExportFile;
 }
@@ -221,19 +301,11 @@ export function validateExport(data: unknown): ExportFile {
 export async function importAll(file: ExportFile): Promise<void> {
   const db = await open();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(['sessions', 'days', 'meta', 'errors', 'attempts', 'cards', 'reviews'], 'readwrite');
-    const lists: Array<[StoreName, unknown[]]> = [
-      ['sessions', file.sessions],
-      ['days', file.days],
-      ['errors', file.errors ?? []],
-      ['attempts', file.attempts ?? []],
-      ['cards', file.cards ?? []],
-      ['reviews', file.reviews ?? []],
-    ];
-    for (const [name, items] of lists) {
+    const tx = db.transaction([...LIST_STORES, 'meta'], 'readwrite');
+    for (const name of LIST_STORES) {
       const st = tx.objectStore(name);
       st.clear();
-      items.forEach((item) => st.put(item));
+      ((file[name] as unknown[] | undefined) ?? []).forEach((item) => st.put(item));
     }
     const meta = tx.objectStore('meta');
     meta.clear();
