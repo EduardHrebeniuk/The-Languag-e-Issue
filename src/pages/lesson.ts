@@ -27,6 +27,7 @@ import { makePools, quizItems, runCards, runQuiz, type SeenItem } from './active
 import { startRepeat, startTopicSession, type SessionNo } from './drill.ts';
 import { ensureDeckCards, getLimits, loadDecks } from './words.ts';
 import { quizMode } from '../logic/exercise.ts';
+import { levelForm } from './level-ui.ts';
 import { lessonSteps, type StepId } from '../logic/lesson-plan.ts';
 
 export interface LessonState {
@@ -269,7 +270,16 @@ async function stepInput(root: HTMLElement, body: HTMLElement, l: LessonState, s
         h('h2', {}, PLAN[0][1].title),
         h('p', {}, PLAN[0][1].hint),
         h('a', { class: 'btn wide', href: 'https://www.efset.org/quick-check/', target: '_blank', rel: 'noopener' }, 'Відкрити EF SET Quick Check'),
-        h('p', { class: 'muted small' }, 'Результат можна записати в розділі «Дані» (етап і перевірки рівня).'),
+      ),
+      h('section', { class: 'card' },
+        h('h2', {}, 'Записати результат'),
+        h('p', { class: 'muted small' }, 'Після тесту впиши бал сюди. Історія — в «Аналітиці».'),
+        levelForm(async () => {
+          if (((await getMeta<Stage>('stage')) ?? 0) >= 1) {
+            await newLesson(l.block);
+            await renderLesson(root);
+          } else await next(root, l);
+        }),
       ),
       done,
       skipStage0(),

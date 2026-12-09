@@ -652,3 +652,5 @@ textarea.answer { font-size: 1.1rem; resize: vertical; }
 .ok-line { font-weight: 600; }
 .input.answer { font-size: 1.1rem; }
 .lesson-top .btn { width: auto; flex: 0 0 auto; min-height: 36px; padding: 4px 14px; }
+.level-sub { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.level-offer { display: grid; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--line); }

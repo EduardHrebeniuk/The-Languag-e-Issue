@@ -53,6 +53,7 @@ export async function renderData(root: HTMLElement): Promise<void> {
     h('section', { class: 'card' },
       h('h2', {}, h('label', { for: 'stage' }, 'Етап навчання')),
       stageSelect,
+      h('p', { class: 'small' }, h('a', { href: '#/level' }, 'Записати результат EF SET'), h('span', { class: 'muted' }, ' · історія — в «Аналітиці».')),
       h('p', { class: 'muted small' }, 'Етап змінюється за критерієм, а не за датою. Від етапу залежать підказки на екрані «Сьогодні».'),
     ),
     h('section', { class: 'card' },

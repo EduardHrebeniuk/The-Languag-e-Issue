@@ -1,7 +1,7 @@
 // Service worker: зберігає файли застосунку в кеші, щоб він відкривався без інтернету.
 // Сторінку беремо спершу з мережі (щоб отримувати оновлення), а якщо мережі немає — з кешу.
 // Решту файлів (скрипти, стилі, іконки) — спершу з кешу.
-const CACHE = 'english-path-v8';
+const CACHE = 'english-path-v9';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './fonts/caveat-cyrillic.woff2', './fonts/caveat-latin.woff2'];
 
 self.addEventListener('install', (event) => {

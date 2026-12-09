@@ -20,6 +20,7 @@ import { FOCUS, addDays, reportMarkdown, twoDaysMissed, weekReport } from '../lo
 import type { DayKind } from '../types.ts';
 import { fill, h, toast } from '../ui.ts';
 import { icon } from '../icons.ts';
+import { levelLine } from '../logic/level.ts';
 
 let weekOffset = 0; // 0 — цей тиждень, -1 — минулий
 
@@ -63,9 +64,6 @@ export async function renderStats(root: HTMLElement): Promise<void> {
   };
 
   // --- EF SET ---
-  const lvDate = h('input', { class: 'input', type: 'date', id: 'lv-date', value: today }) as HTMLInputElement;
-  const lvScore = h('input', { class: 'input', type: 'number', id: 'lv-score', min: 0, max: 100, inputmode: 'numeric', placeholder: 'напр. 42' }) as HTMLInputElement;
-  const lvNote = h('input', { class: 'input', type: 'text', id: 'lv-note', placeholder: 'як пройшло голосове на 1 хв' }) as HTMLInputElement;
 
   const saveMd = () => {
     const name = `english-${report.week}.md`;
@@ -165,7 +163,11 @@ export async function renderStats(root: HTMLElement): Promise<void> {
         ? h('ul', { class: 'entries' },
             ...sortedLevels.map((l) =>
               h('li', {},
-                h('span', {}, l.date, l.efsetScore !== undefined ? ` · EF SET ${l.efsetScore}` : '', l.voiceNoteNote ? h('span', { class: 'muted' }, ` · ${l.voiceNoteNote}`) : null),
+                h('span', {},
+                  levelLine(l),
+                  l.certificateUrl ? h('span', {}, ' · ', h('a', { href: l.certificateUrl, target: '_blank', rel: 'noopener' }, 'сертифікат')) : null,
+                  l.voiceNoteNote ? h('span', { class: 'muted' }, ` · ${l.voiceNoteNote}`) : null,
+                ),
                 h('button', {
                   class: 'icon-btn',
                   'aria-label': 'Видалити',
@@ -179,22 +181,7 @@ export async function renderStats(root: HTMLElement): Promise<void> {
             ),
           )
         : null,
-      h('form', {
-        class: 'form level-form',
-        onsubmit: async (e: Event) => {
-          e.preventDefault();
-          const score = lvScore.value.trim() ? Number(lvScore.value) : undefined;
-          if (!lvDate.value) return;
-          await putLevel({ date: lvDate.value, efsetScore: score, voiceNoteNote: lvNote.value.trim() || undefined });
-          toast('Записано');
-          void renderStats(root);
-        },
-      },
-        h('div', { class: 'field' }, h('label', { for: 'lv-date' }, 'Дата'), lvDate),
-        h('div', { class: 'field' }, h('label', { for: 'lv-score' }, 'Бал EF SET'), lvScore),
-        h('div', { class: 'field' }, h('label', { for: 'lv-note' }, 'Нотатка'), lvNote),
-        h('button', { class: 'btn', type: 'submit' }, 'Записати'),
-      ),
+      h('a', { class: 'btn wide', href: '#/level' }, 'Записати результат EF SET'),
     ),
   );
 }

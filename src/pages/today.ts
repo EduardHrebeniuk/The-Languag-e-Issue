@@ -155,6 +155,12 @@ export async function renderToday(root: HTMLElement): Promise<void> {
           h('span', {}, h('span', { class: 'muted small' }, 'Словник'), h('br'), `Картки на сьогодні: ${cardsToday}`),
         )
       : null,
+    stage === 0
+      ? h('a', { class: 'card link-card', href: '#/level' },
+          h('span', { class: 'link-ico' }, icon('check')),
+          h('span', {}, h('span', { class: 'muted small' }, 'Етап 0 · діагностика'), h('br'), 'Пройшов EF SET? Записати результат'),
+        )
+      : null,
     stage >= 1 && topic
       ? h('a', { class: 'card link-card', href: `#/grammar/${topic.week}` },
           h('span', { class: 'link-ico' }, icon('grammar')),
