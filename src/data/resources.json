@@ -1,0 +1,219 @@
+[
+  {
+    "id": "voa-learning-english",
+    "title": "VOA Learning English",
+    "url": "https://learningenglish.voanews.com",
+    "description": "Let's Learn English (рівні 1–2), вимова, граматика, новини повільною англійською — текст, аудіо й відео.",
+    "kind": "video",
+    "stages": [
+      1,
+      2,
+      3
+    ],
+    "license": "Public domain (крім фото/відео AP, Reuters)"
+  },
+  {
+    "id": "storyweaver",
+    "title": "StoryWeaver",
+    "url": "https://storyweaver.org.in",
+    "description": "Ілюстровані історії на 4 рівнях складності — для перших самостійних текстів.",
+    "kind": "text",
+    "stages": [
+      1
+    ],
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "id": "pb-source",
+    "title": "Тексти StoryWeaver у Markdown (global-asp/pb-source)",
+    "url": "https://github.com/global-asp/pb-source",
+    "description": "Ті самі історії простим текстом — зручно імпортувати в Читалку.",
+    "kind": "text",
+    "stages": [
+      1
+    ],
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "id": "tatoeba",
+    "title": "Tatoeba",
+    "url": "https://tatoeba.org/downloads",
+    "description": "Пари речень англійська ↔ українська для карток і вправ.",
+    "kind": "data",
+    "stages": [
+      1,
+      2,
+      3
+    ],
+    "license": "CC BY 2.0 FR (частина — CC0); аудіо — ліцензія диктора",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0/fr/"
+  },
+  {
+    "id": "ngsl",
+    "title": "NGSL (New General Service List)",
+    "url": "https://www.newgeneralservicelist.com",
+    "description": "2809 найчастіших слів — порядок вивчення нових слів.",
+    "kind": "data",
+    "stages": [
+      1,
+      2
+    ],
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+    "id": "kaikki",
+    "title": "kaikki.org (дані Wiktionary)",
+    "url": "https://kaikki.org/dictionary/rawdata.html",
+    "description": "Визначення, транскрипції й переклади українською.",
+    "kind": "data",
+    "stages": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+    "id": "lingualibre",
+    "title": "Lingua Libre",
+    "url": "https://lingualibre.org",
+    "description": "Живе озвучення окремих слів носіями мови.",
+    "kind": "audio",
+    "stages": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+    "id": "wikimedia-commons",
+    "title": "Wikimedia Commons",
+    "url": "https://commons.wikimedia.org",
+    "description": "Фото, ілюстрації й аудіо з відкритими ліцензіями.",
+    "kind": "images",
+    "stages": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "license": "Ліцензія кожного файла окремо"
+  },
+  {
+    "id": "openmoji",
+    "title": "OpenMoji",
+    "url": "https://openmoji.org",
+    "description": "4000+ іконок-емодзі в SVG — підказки на картках.",
+    "kind": "images",
+    "stages": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+    "id": "openverse",
+    "title": "Openverse",
+    "url": "https://openverse.org",
+    "description": "Пошук фото й ілюстрацій з відкритими ліцензіями для карток.",
+    "kind": "images",
+    "stages": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "license": "Ліцензія кожного зображення окремо"
+  },
+  {
+    "id": "librivox",
+    "title": "LibriVox",
+    "url": "https://librivox.org",
+    "description": "Безкоштовні аудіокниги, начитані волонтерами.",
+    "kind": "audio",
+    "stages": [
+      3,
+      4
+    ],
+    "license": "Public domain"
+  },
+  {
+    "id": "standard-ebooks",
+    "title": "Standard Ebooks",
+    "url": "https://standardebooks.org",
+    "description": "Класичні книги в охайному форматі — уривки для читання.",
+    "kind": "text",
+    "stages": [
+      3,
+      4
+    ],
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "id": "efset",
+    "title": "EF SET",
+    "url": "https://www.efset.org",
+    "description": "Безкоштовний тест рівня: Quick Check на старті й раз на місяць.",
+    "kind": "text",
+    "stages": [
+      0,
+      3
+    ],
+    "license": "Безкоштовний сервіс, власні умови",
+    "personalOnly": true
+  },
+  {
+    "id": "language-reactor",
+    "title": "Language Reactor",
+    "url": "https://www.languagereactor.com",
+    "description": "Подвійні субтитри для YouTube і Netflix: ігри, аніме, серіали, музика.",
+    "kind": "video",
+    "stages": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "license": "Розширення браузера, власні умови",
+    "personalOnly": true
+  },
+  {
+    "id": "english-file",
+    "title": "English File Elementary",
+    "url": "https://elt.oup.com/student/englishfile/",
+    "description": "Підручник і Practical English — файли лежать у тебе на комп’ютері.",
+    "kind": "video",
+    "stages": [
+      1,
+      2
+    ],
+    "license": "© Oxford University Press",
+    "personalOnly": true
+  },
+  {
+    "id": "anki",
+    "title": "Anki",
+    "url": "https://apps.ankiweb.net",
+    "description": "Картки з інтервальними повторами — поки «Словник» у застосунку не готовий.",
+    "kind": "data",
+    "stages": [
+      1,
+      2,
+      3
+    ],
+    "license": "Програма з відкритим кодом (AGPL-3.0)",
+    "personalOnly": true
+  }
+]
