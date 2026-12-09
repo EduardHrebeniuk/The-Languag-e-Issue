@@ -39,7 +39,7 @@
 
 | Що | Звідки | Ліцензія | Автор | Де в проєкті |
 | --- | --- | --- | --- | --- |
-| Іконки «від руки» (13 шт.: calendar-date, plugin-jigsaw-puzzle, notes-book, book-flip-page, menu-navigation-horizontal, bookmarks-document, book-library-shelf-1, analytics-graph-bar-horizontal, floppy-disk, volume-control-up-1, video-game-controller, time-stopwatch, saving-money-seedling) | [Streamline Freehand](https://www.streamlinehq.com/icons/streamline-freehand) (безкоштовна частина; знайдено через список [luizov/icon-libraries](https://github.com/luizov/icon-libraries)) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Streamline (Webalys) | `src/icons.ts`; вбудовані як SVG, без змін |
+| Іконки «від руки» (13 шт.: calendar-date, plugin-jigsaw-puzzle, notes-book, book-flip-page, menu-navigation-horizontal, bookmarks-document, book-library-shelf-1, analytics-graph-bar-horizontal, floppy-disk, volume-control-up-1, video-game-controller, time-stopwatch, saving-money-seedling) | [Streamline Freehand](https://www.streamlinehq.com/icons/streamline-freehand) (безкоштовна частина; знайдено через список [luizov/icon-libraries](https://github.com/luizov/icon-libraries)) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Streamline (Webalys) | `src/icons.ts`; вбудовані як SVG, без змін. book-flip-page також на іконці застосунку (`public/icons/`) |
 | Іконки «галочка» й «хрестик» | власні | MIT | — | `src/icons.ts` |
 | Шрифт заголовків Caveat | [Google Fonts](https://fonts.google.com/specimen/Caveat) | [SIL Open Font License 1.1](https://openfontlicense.org) | Impallari Type | `public/fonts/` (лише кирилиця й латиниця) |
 
