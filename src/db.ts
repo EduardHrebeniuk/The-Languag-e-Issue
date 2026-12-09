@@ -1,11 +1,11 @@
 // Сховище в браузері (IndexedDB). Дані живуть лише на цьому пристрої,
 // тому є експорт/імпорт у JSON-файл — це і є резервна копія.
-import type { DayPlan, ExportFile, Session } from './types.ts';
+import type { Attempt, DayPlan, ErrorEntry, ExportFile, Session } from './types.ts';
 
 const DB_NAME = 'english-path';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
-type StoreName = 'sessions' | 'days' | 'meta';
+type StoreName = 'sessions' | 'days' | 'meta' | 'errors' | 'attempts';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -21,6 +21,9 @@ function open(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains('days')) db.createObjectStore('days', { keyPath: 'date' });
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
+      // V2: журнал помилок і відповіді у вправах «Каркаса речення».
+      if (!db.objectStoreNames.contains('errors')) db.createObjectStore('errors', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('attempts')) db.createObjectStore('attempts', { keyPath: 'id' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -69,6 +72,28 @@ export async function setDay(plan: DayPlan): Promise<void> {
   await wrap((await store('days', 'readwrite')).put(plan));
 }
 
+// ---- Журнал помилок і відповіді ----
+
+export async function allErrors(): Promise<ErrorEntry[]> {
+  return wrap((await store('errors')).getAll() as IDBRequest<ErrorEntry[]>);
+}
+
+export async function putError(e: ErrorEntry): Promise<void> {
+  await wrap((await store('errors', 'readwrite')).put(e));
+}
+
+export async function deleteError(id: string): Promise<void> {
+  await wrap((await store('errors', 'readwrite')).delete(id));
+}
+
+export async function allAttempts(): Promise<Attempt[]> {
+  return wrap((await store('attempts')).getAll() as IDBRequest<Attempt[]>);
+}
+
+export async function addAttempt(a: Attempt): Promise<void> {
+  await wrap((await store('attempts', 'readwrite')).put(a));
+}
+
 // ---- Різне (етап, таймер) ----
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {
@@ -96,10 +121,12 @@ async function allMeta(): Promise<Record<string, unknown>> {
 export async function exportAll(): Promise<ExportFile> {
   return {
     app: 'english-path',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     sessions: await allSessions(),
     days: await allDays(),
+    errors: await allErrors(),
+    attempts: await allAttempts(),
     meta: await allMeta(),
   };
 }
@@ -110,7 +137,7 @@ export function validateExport(data: unknown): ExportFile {
   if (!d || typeof d !== 'object' || d.app !== 'english-path') {
     throw new Error('Це не файл резервної копії English Path.');
   }
-  if (d.version !== 1) throw new Error(`Невідома версія файлу: ${String(d.version)}.`);
+  if (d.version !== 1 && d.version !== 2) throw new Error(`Невідома версія файлу: ${String(d.version)}.`);
   if (!Array.isArray(d.sessions) || !Array.isArray(d.days)) {
     throw new Error('У файлі бракує розділів sessions або days.');
   }
@@ -119,22 +146,30 @@ export function validateExport(data: unknown): ExportFile {
       throw new Error('У файлі є пошкоджений запис блоку.');
     }
   }
-  return { ...d, meta: d.meta ?? {} } as ExportFile;
+  if ((d.errors && !Array.isArray(d.errors)) || (d.attempts && !Array.isArray(d.attempts))) {
+    throw new Error('Розділ errors або attempts пошкоджено.');
+  }
+  return { ...d, errors: d.errors ?? [], attempts: d.attempts ?? [], meta: d.meta ?? {} } as ExportFile;
 }
 
 /** Замінює всі дані вмістом файлу (одна транзакція: або все, або нічого). */
 export async function importAll(file: ExportFile): Promise<void> {
   const db = await open();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(['sessions', 'days', 'meta'], 'readwrite');
-    const sessions = tx.objectStore('sessions');
-    const days = tx.objectStore('days');
+    const tx = db.transaction(['sessions', 'days', 'meta', 'errors', 'attempts'], 'readwrite');
+    const lists: Array<[StoreName, unknown[]]> = [
+      ['sessions', file.sessions],
+      ['days', file.days],
+      ['errors', file.errors ?? []],
+      ['attempts', file.attempts ?? []],
+    ];
+    for (const [name, items] of lists) {
+      const st = tx.objectStore(name);
+      st.clear();
+      items.forEach((item) => st.put(item));
+    }
     const meta = tx.objectStore('meta');
-    sessions.clear();
-    days.clear();
     meta.clear();
-    file.sessions.forEach((s) => sessions.put(s));
-    file.days.forEach((d) => days.put(d));
     Object.entries(file.meta).forEach(([k, v]) => meta.put(v, k));
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);

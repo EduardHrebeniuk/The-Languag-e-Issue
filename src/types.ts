@@ -53,12 +53,45 @@ export interface Resource {
   personalOnly?: boolean;
 }
 
-/** Формат файлу експорту. */
+// ---- Каркас речення ----
+
+export type ErrorTag = 'word-order' | '-s' | 'article' | 'do-does' | 'tense' | 'other';
+
+/** Запис у журналі помилок. Речення з помилкою йде в повтори. */
+export interface ErrorEntry {
+  id: string;
+  date: string;
+  sentenceWrong: string;
+  sentenceRight: string;
+  tag: ErrorTag;
+  grammarTopicWeek?: number;
+  /** Переклад українською (якщо був) — підказка під час повтору. */
+  uk?: string;
+  /** Розмітка плиток правильного речення ('w:I|v:am…'), щоб повторювати з кольорами. */
+  tiles?: string;
+  /** Скільки разів потім склали правильно. */
+  fixedCount?: number;
+}
+
+export type ExerciseKind = 'understand' | 'build' | 'swap' | 'translate' | 'repeat';
+
+/** Одна відповідь у вправі — для точності по темах. */
+export interface Attempt {
+  id: string;
+  date: string;
+  week: number;
+  kind: ExerciseKind;
+  ok: boolean;
+}
+
+/** Формат файлу експорту. Версія 1 — лише V1 (без помилок і відповідей). */
 export interface ExportFile {
   app: 'english-path';
-  version: 1;
+  version: 1 | 2;
   exportedAt: string;
   sessions: Session[];
   days: DayPlan[];
+  errors?: ErrorEntry[];
+  attempts?: Attempt[];
   meta: Record<string, unknown>;
 }
