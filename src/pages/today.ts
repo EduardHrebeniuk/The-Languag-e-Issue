@@ -30,6 +30,7 @@ import { fill, h, toast } from '../ui.ts';
 import { icon } from '../icons.ts';
 import { topicByWeek } from '../data/grammar.ts';
 import { todayCount } from './words.ts';
+import { twoDaysMissed } from '../logic/stats.ts';
 
 const WEEKDAY = new Intl.DateTimeFormat('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -141,6 +142,9 @@ export async function renderToday(root: HTMLElement): Promise<void> {
       h('div', { class: 'muted' }, capitalize(WEEKDAY.format(new Date())), ' · етап ', h('a', { href: '#/data' }, `${stage}. ${STAGE_NAMES[stage]}`)),
     ),
     kindSwitch,
+    kind === 'normal' && !st.dayCounted && twoDaysMissed(sessions, today)
+      ? h('div', { class: 'card soft small' }, 'Кілька днів була пауза — це нормально. Можна почати з мінімального дня: один блок теж зараховується.')
+      : null,
     ticket,
     blocks,
     cardsToday

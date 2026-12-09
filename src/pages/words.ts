@@ -20,6 +20,7 @@ import type { Card, CardKind } from '../types.ts';
 import { fill, h, toast } from '../ui.ts';
 import { icon } from '../icons.ts';
 import { cardBack, cardFront, highlighted, searchImages, sourceLine } from './card-ui.ts';
+import { takeCardDraft } from './reader.ts';
 
 export async function getLimits(): Promise<Limits> {
   return { ...DEFAULT_LIMITS, ...((await getMeta<Partial<Limits>>('srsLimits')) ?? {}) };
@@ -207,6 +208,8 @@ const KIND_HELP: Record<CardKind, string> = {
 };
 
 async function renderForm(root: HTMLElement, existing?: Card): Promise<void> {
+  // Чернетка з Читалки: слово + речення + джерело.
+  const draft = existing ? undefined : takeCardDraft();
   let kind: CardKind = existing?.kind ?? 'word';
   let imageUrl = existing?.imageUrl;
   let imageAttribution = existing?.imageAttribution;
@@ -218,15 +221,15 @@ async function renderForm(root: HTMLElement, existing?: Card): Promise<void> {
     return { input, el: h('div', { class: 'field' }, h('label', { for: id }, label), input) };
   };
 
-  const front = field('f-front', 'Слово або фраза (англійською)', existing?.front, { lang: 'en', autocapitalize: 'none' });
-  const sentence = field('f-sentence', 'Речення з контексту', existing?.sentence, { lang: 'en' }, true);
+  const front = field('f-front', 'Слово або фраза (англійською)', existing?.front ?? draft?.front, { lang: 'en', autocapitalize: 'none' });
+  const sentence = field('f-sentence', 'Речення з контексту', existing?.sentence ?? draft?.sentence, { lang: 'en' }, true);
   const translation = field('f-tr', 'Переклад слова / фрази', existing?.translation);
   const sentenceTr = field('f-str', 'Переклад речення (необов’язково)', existing?.sentenceTranslation);
   const tags = field('f-tags', 'Мітки через кому (необов’язково)', existing?.tags.join(', '));
-  const source = field('f-source', 'Звідки (відео, текст, пісня)', existing?.source && existing.source !== 'own' ? existing.source : '');
-  const sourceUrl = field('f-url', 'Посилання на джерело (необов’язково)', existing?.sourceUrl, { type: 'url', inputmode: 'url' });
-  const license = field('f-lic', 'Ліцензія джерела (якщо стороннє: CC BY, суспільне надбання…)', existing?.license);
-  const author = field('f-author', 'Автор (для атрибуції)', existing?.author);
+  const source = field('f-source', 'Звідки (відео, текст, пісня)', existing?.source && existing.source !== 'own' ? existing.source : draft?.source);
+  const sourceUrl = field('f-url', 'Посилання на джерело (необов’язково)', existing?.sourceUrl ?? draft?.sourceUrl, { type: 'url', inputmode: 'url' });
+  const license = field('f-lic', 'Ліцензія джерела (якщо стороннє: CC BY, суспільне надбання…)', existing?.license ?? draft?.license);
+  const author = field('f-author', 'Автор (для атрибуції)', existing?.author ?? draft?.author);
   const help = h('p', { class: 'muted small' }, KIND_HELP[kind]);
   const imgBox = h('div', { class: 'img-box' });
 
@@ -311,12 +314,14 @@ async function renderForm(root: HTMLElement, existing?: Card): Promise<void> {
     await putCard(card);
     toast(existing ? 'Картку збережено' : 'Картку додано');
     if (existing) location.hash = '#/words/list';
+    else if (draft?.returnTo) location.hash = draft.returnTo;
     else void renderForm(root);
   };
 
   fill(root,
-    h('a', { class: 'muted small', href: '#/words' }, '← Словник'),
+    h('a', { class: 'muted small', href: draft?.returnTo ?? '#/words' }, draft?.returnTo ? '← Назад до тексту' : '← Словник'),
     h('header', { class: 'page-head' }, h('h1', {}, existing ? 'Редагувати картку' : 'Нова картка')),
+    draft ? h('p', { class: 'muted small' }, 'Слово й речення взято з тексту. Допиши переклад.') : null,
     h('form', { class: 'card form', onsubmit: save },
       kindChips,
       help,

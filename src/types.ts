@@ -128,10 +128,59 @@ export interface Review {
   wasNew: boolean;
 }
 
-/** Формат файлу експорту. Версія 1 — лише V1, 2 — з помилками, 3 — зі словником. */
+// ---- Читалка, Бібліотека, Аналітика ----
+
+export type WordState = 'new' | 'learning' | 'known';
+
+/** Статус слова для Читалки (позначений вручну). */
+export interface WordStatus {
+  lemma: string;
+  status: WordState;
+}
+
+/** Текст у Читалці. */
+export interface ReaderText {
+  id: string;
+  title: string;
+  body: string;
+  source?: string;
+  sourceUrl?: string;
+  license?: string;
+  author?: string;
+  createdAt: string;
+  /** Останнє покриття знайомими словами, % (для Аналітики). */
+  coverage?: number;
+  readAt?: string;
+}
+
+export type LibraryTopic = 'games' | 'anime-series' | 'music' | 'it' | 'other';
+export type Level = 'A1' | 'A2' | 'B1' | 'B2';
+
+export interface LibraryItem {
+  id: string;
+  title: string;
+  url?: string;
+  level: Level;
+  topic: LibraryTopic;
+  /** true — цікаво, false — ні, немає — ще не вирішив. */
+  liked?: boolean;
+  kind?: 'text' | 'video' | 'audio' | 'link';
+  note?: string;
+  /** Текст, збережений у Читалці. */
+  textId?: string;
+  createdAt?: string;
+}
+
+export interface LevelCheck {
+  date: string;
+  efsetScore?: number;
+  voiceNoteNote?: string; // нотатка про голосове на 1 хв
+}
+
+/** Формат файлу експорту. 1 — V1, 2 — з помилками, 3 — зі словником, 4 — з читалкою й бібліотекою. */
 export interface ExportFile {
   app: 'english-path';
-  version: 1 | 2 | 3;
+  version: 1 | 2 | 3 | 4;
   exportedAt: string;
   sessions: Session[];
   days: DayPlan[];
@@ -139,5 +188,9 @@ export interface ExportFile {
   attempts?: Attempt[];
   cards?: Card[];
   reviews?: Review[];
+  words?: WordStatus[];
+  texts?: ReaderText[];
+  library?: LibraryItem[];
+  levels?: LevelCheck[];
   meta: Record<string, unknown>;
 }
