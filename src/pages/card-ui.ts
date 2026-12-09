@@ -1,5 +1,5 @@
-// Як виглядає картка «Словника» (лицьовий і зворотний бік) і пошук картинки.
-import { clozeText, splitAround } from '../logic/srs.ts';
+// Зворотний бік картки «Словника» (відповідь) і пошук картинки. Лицьовий бік — у active-card.ts.
+import { splitAround } from '../logic/srs.ts';
 import type { Card } from '../types.ts';
 import { h } from '../ui.ts';
 import { speakButton } from './grammar-ui.ts';
@@ -8,32 +8,6 @@ import { speakButton } from './grammar-ui.ts';
 export function highlighted(sentence: string, word: string): HTMLElement {
   const [a, w, b] = splitAround(sentence, word);
   return h('span', {}, a, w ? h('mark', {}, w) : null, b);
-}
-
-export function cardFront(c: Card): HTMLElement {
-  if (c.kind === 'word') {
-    return h('div', { class: 'card-face' },
-      h('div', { class: 'muted small' }, `Що означає «${c.front}» у цьому реченні?`),
-      h('div', { class: 'big-sentence' }, highlighted(c.sentence, c.front), speakButton(c.sentence)),
-    );
-  }
-  if (c.kind === 'sentence') {
-    return h('div', { class: 'card-face' },
-      h('div', { class: 'muted small' }, 'Про що це речення?'),
-      h('div', { class: 'big-sentence' }, c.sentence, speakButton(c.sentence)),
-    );
-  }
-  if (c.kind === 'cloze') {
-    return h('div', { class: 'card-face' },
-      h('div', { class: 'muted small' }, 'Яке слово пропущене?'),
-      h('div', { class: 'big-sentence' }, clozeText(c.sentence, c.front)),
-      c.translation ? h('p', { class: 'muted' }, 'Підказка: ', c.translation) : null,
-    );
-  }
-  return h('div', { class: 'card-face' },
-    h('div', { class: 'muted small' }, c.kind === 'chunk' ? 'Як сказати англійською (готова фраза)?' : 'Скажи англійською правильно'),
-    h('div', { class: 'big-sentence' }, c.translation),
-  );
 }
 
 export function cardBack(c: Card): HTMLElement {

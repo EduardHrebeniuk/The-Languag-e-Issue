@@ -31,6 +31,7 @@ import { icon } from '../icons.ts';
 import { topicByWeek } from '../data/grammar.ts';
 import { todayCount } from './words.ts';
 import { twoDaysMissed } from '../logic/stats.ts';
+import { lessonInProgress, newLesson } from './lesson.ts';
 
 const WEEKDAY = new Intl.DateTimeFormat('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -40,12 +41,13 @@ function blockLabel(b: Block): string {
 
 export async function renderToday(root: HTMLElement): Promise<void> {
   const today = dateKey();
-  const [sessions, days, stageMeta, grammarWeek, cardsToday] = await Promise.all([
+  const [sessions, days, stageMeta, grammarWeek, cardsToday, openLesson] = await Promise.all([
     allSessions(),
     allDays(),
     getMeta<Stage>('stage'),
     getMeta<number>('grammarWeek'),
     todayCount(),
+    lessonInProgress(),
   ]);
   const topic = topicByWeek(grammarWeek ?? 1);
   const stage: Stage = stageMeta ?? 0;
@@ -160,6 +162,12 @@ export async function renderToday(root: HTMLElement): Promise<void> {
         )
       : null,
     timer,
+    openLesson && !timerState()
+      ? h('a', { class: 'card link-card', href: '#/lesson' },
+          h('span', { class: 'link-ico' }, icon('check')),
+          h('span', {}, h('span', { class: 'muted small' }, 'Блок записано, урок не закінчено'), h('br'), 'Продовжити урок (міні-тест)'),
+        )
+      : null,
     list,
     stats,
   );
@@ -209,13 +217,21 @@ function renderTimer(today: string, todays: Session[], kind: DayKind, stage: Sta
   const buttons = h('div', { class: 'row' });
   if (!t) {
     buttons.append(
-      h('button', { class: 'btn primary', onclick: async () => { await startTimer(today, block, chosen); rerender(); } }, 'Старт · 15 хв'),
+      h('button', {
+        class: 'btn primary',
+        onclick: async () => {
+          await startTimer(today, block, chosen);
+          await newLesson(block);
+          location.hash = '#/lesson';
+        },
+      }, 'Старт · 15 хв — почати урок'),
     );
   } else {
     buttons.append(
+      h('a', { class: 'btn primary', href: '#/lesson' }, 'Відкрити урок'),
       isRunning()
         ? h('button', { class: 'btn', onclick: async () => { await pauseTimer(); rerender(); } }, 'Пауза')
-        : h('button', { class: 'btn primary', onclick: async () => { await resumeTimer(); rerender(); } }, 'Продовжити'),
+        : h('button', { class: 'btn', onclick: async () => { await resumeTimer(); rerender(); } }, 'Продовжити'),
       h('button', {
         class: 'btn',
         onclick: async () => {
@@ -248,6 +264,7 @@ function renderTimer(today: string, todays: Session[], kind: DayKind, stage: Sta
 
   const card = h('section', { class: `card timer ${t ? 'active' : ''}` },
     h('h2', {}, t ? `${blockLabel(block)} іде` : `Далі: ${blockLabel(block)}`),
+    !t ? h('p', { class: 'muted small' }, 'Після старту відкриється урок: застосунок сам поведе по кроках, а в кінці буде міні-тест.') : null,
     chips,
     clock,
     source,

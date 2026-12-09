@@ -37,11 +37,11 @@ export const PLAN: Record<Stage, { 1: BlockHint; 2: BlockHint }> = {
     2: { title: 'Голосове на 1 хв', hint: 'Розкажи англійською про себе. Не для оцінки — щоб потім порівняти.', defaultType: 'speaking' },
   },
   1: {
-    1: { title: 'Слова й вимова', hint: 'Anki: повтори й кілька нових слів (≈10 хв), потім вимова (≈5 хв).', defaultType: 'srs' },
+    1: { title: 'Слова й граматика', hint: 'Урок: картки (≈7 хв), Каркас речення тижня (≈7 хв), міні-тест.', defaultType: 'srs' },
     2: { title: 'Слухання', hint: "VOA Let's Learn English або Practical English з English File.", defaultType: 'listening' },
   },
   2: {
-    1: { title: 'Слова й граматика', hint: 'Повтори карток і одна граматична тема тижня.', defaultType: 'srs' },
+    1: { title: 'Слова й граматика', hint: 'Урок: картки, Каркас речення тижня, міні-тест.', defaultType: 'srs' },
     2: { title: 'Знайомий жанр', hint: 'Серія чи відео про гру через Language Reactor, речення — в картки.', defaultType: 'listening' },
   },
   3: {
