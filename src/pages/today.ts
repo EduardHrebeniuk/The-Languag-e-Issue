@@ -145,7 +145,7 @@ export async function renderToday(root: HTMLElement): Promise<void> {
     blocks,
     cardsToday
       ? h('a', { class: 'card link-card', href: '#/words/review' },
-          h('span', { 'aria-hidden': 'true' }, '🗂️'),
+          h('span', { class: 'link-ico' }, icon('words')),
           h('span', {}, h('span', { class: 'muted small' }, 'Словник'), h('br'), `Картки на сьогодні: ${cardsToday}`),
         )
       : null,

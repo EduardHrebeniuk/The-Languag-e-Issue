@@ -18,6 +18,7 @@ import {
 } from '../logic/srs.ts';
 import type { Card, CardKind } from '../types.ts';
 import { fill, h, toast } from '../ui.ts';
+import { icon } from '../icons.ts';
 import { cardBack, cardFront, highlighted, searchImages, sourceLine } from './card-ui.ts';
 
 export async function getLimits(): Promise<Limits> {
@@ -153,7 +154,7 @@ async function renderReview(root: HTMLElement): Promise<void> {
         h('section', { class: 'card' }, cardBack(card)),
         h('div', { class: 'grades', role: 'group', 'aria-label': 'Наскільки легко згадав' },
           ...([1, 2, 3, 4] as Grade[]).map((g) =>
-            h('button', { class: `grade g${g}`, onclick: () => void grade(g) },
+            h('button', { class: `btn grade g${g} ${g === 3 ? 'primary' : ''}`, onclick: () => void grade(g) },
               h('span', {}, GRADE_NAMES[g]),
               h('span', { class: 'muted tiny' }, intervals[g]),
             ),
@@ -181,7 +182,7 @@ async function renderReview(root: HTMLElement): Promise<void> {
   const finish = () => {
     fill(root,
       h('section', { class: 'card done-card' },
-        h('div', { class: 'done-icon', 'aria-hidden': 'true' }, done ? '✓' : '🌿'),
+        h('div', { class: 'done-icon' }, icon(done ? 'check' : 'sprout')),
         h('h1', {}, done ? 'Повтор завершено' : 'На сьогодні карток немає'),
         done ? h('p', {}, `Відповідей: ${done}. «Знову»: ${again}.`) : null,
         q.waiting ? h('p', { class: 'muted small' }, `${q.waiting} карток почекають до завтра.`) : null,

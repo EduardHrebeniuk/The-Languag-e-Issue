@@ -558,15 +558,8 @@ textarea.answer { font-size: 1.1rem; resize: vertical; }
   justify-items: center;
   min-height: 56px;
   padding: 8px 4px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
 }
-.grade.g3 { border-color: var(--accent); background: var(--accent-soft); }
+.grade .tiny { color: inherit; opacity: 0.8; }
 .form { display: grid; gap: 12px; }
 .field { display: grid; gap: 4px; }
 .field label { font-size: 0.9rem; color: var(--muted); }
