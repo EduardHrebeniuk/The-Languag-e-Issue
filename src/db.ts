@@ -1,11 +1,11 @@
 // Сховище в браузері (IndexedDB). Дані живуть лише на цьому пристрої,
 // тому є експорт/імпорт у JSON-файл — це і є резервна копія.
-import type { Attempt, DayPlan, ErrorEntry, ExportFile, Session } from './types.ts';
+import type { Attempt, Card, DayPlan, ErrorEntry, ExportFile, Review, Session } from './types.ts';
 
 const DB_NAME = 'english-path';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
-type StoreName = 'sessions' | 'days' | 'meta' | 'errors' | 'attempts';
+type StoreName = 'sessions' | 'days' | 'meta' | 'errors' | 'attempts' | 'cards' | 'reviews';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -24,6 +24,9 @@ function open(): Promise<IDBDatabase> {
       // V2: журнал помилок і відповіді у вправах «Каркаса речення».
       if (!db.objectStoreNames.contains('errors')) db.createObjectStore('errors', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('attempts')) db.createObjectStore('attempts', { keyPath: 'id' });
+      // V3: картки «Словника» і відповіді в повторах.
+      if (!db.objectStoreNames.contains('cards')) db.createObjectStore('cards', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('reviews')) db.createObjectStore('reviews', { keyPath: 'id' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -94,6 +97,54 @@ export async function addAttempt(a: Attempt): Promise<void> {
   await wrap((await store('attempts', 'readwrite')).put(a));
 }
 
+// ---- Словник ----
+
+export async function allCards(): Promise<Card[]> {
+  return wrap((await store('cards')).getAll() as IDBRequest<Card[]>);
+}
+
+export async function getCard(id: string): Promise<Card | undefined> {
+  return wrap((await store('cards')).get(id) as IDBRequest<Card | undefined>);
+}
+
+export async function putCard(c: Card): Promise<void> {
+  await wrap((await store('cards', 'readwrite')).put(c));
+}
+
+/** Додає багато карток однією транзакцією (імпорт з Anki). */
+export async function putCards(cards: Card[]): Promise<void> {
+  const db = await open();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('cards', 'readwrite');
+    const st = tx.objectStore('cards');
+    cards.forEach((c) => st.put(c));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export async function deleteCard(id: string): Promise<void> {
+  await wrap((await store('cards', 'readwrite')).delete(id));
+}
+
+export async function allReviews(): Promise<Review[]> {
+  return wrap((await store('reviews')).getAll() as IDBRequest<Review[]>);
+}
+
+/** Зберігає відповідь і оновлену картку разом. */
+export async function saveReview(card: Card, review: Review): Promise<void> {
+  const db = await open();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(['cards', 'reviews'], 'readwrite');
+    tx.objectStore('cards').put(card);
+    tx.objectStore('reviews').put(review);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 // ---- Різне (етап, таймер) ----
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {
@@ -121,12 +172,14 @@ async function allMeta(): Promise<Record<string, unknown>> {
 export async function exportAll(): Promise<ExportFile> {
   return {
     app: 'english-path',
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     sessions: await allSessions(),
     days: await allDays(),
     errors: await allErrors(),
     attempts: await allAttempts(),
+    cards: await allCards(),
+    reviews: await allReviews(),
     meta: await allMeta(),
   };
 }
@@ -137,7 +190,7 @@ export function validateExport(data: unknown): ExportFile {
   if (!d || typeof d !== 'object' || d.app !== 'english-path') {
     throw new Error('Це не файл резервної копії English Path.');
   }
-  if (d.version !== 1 && d.version !== 2) throw new Error(`Невідома версія файлу: ${String(d.version)}.`);
+  if (d.version !== 1 && d.version !== 2 && d.version !== 3) throw new Error(`Невідома версія файлу: ${String(d.version)}.`);
   if (!Array.isArray(d.sessions) || !Array.isArray(d.days)) {
     throw new Error('У файлі бракує розділів sessions або days.');
   }
@@ -146,22 +199,36 @@ export function validateExport(data: unknown): ExportFile {
       throw new Error('У файлі є пошкоджений запис блоку.');
     }
   }
-  if ((d.errors && !Array.isArray(d.errors)) || (d.attempts && !Array.isArray(d.attempts))) {
-    throw new Error('Розділ errors або attempts пошкоджено.');
+  for (const key of ['errors', 'attempts', 'cards', 'reviews'] as const) {
+    if (d[key] !== undefined && !Array.isArray(d[key])) throw new Error(`Розділ ${key} пошкоджено.`);
   }
-  return { ...d, errors: d.errors ?? [], attempts: d.attempts ?? [], meta: d.meta ?? {} } as ExportFile;
+  for (const c of d.cards ?? []) {
+    if (!c || typeof c.id !== 'string' || typeof c.front !== 'string' || typeof c.due !== 'string') {
+      throw new Error('У файлі є пошкоджена картка словника.');
+    }
+  }
+  return {
+    ...d,
+    errors: d.errors ?? [],
+    attempts: d.attempts ?? [],
+    cards: d.cards ?? [],
+    reviews: d.reviews ?? [],
+    meta: d.meta ?? {},
+  } as ExportFile;
 }
 
 /** Замінює всі дані вмістом файлу (одна транзакція: або все, або нічого). */
 export async function importAll(file: ExportFile): Promise<void> {
   const db = await open();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(['sessions', 'days', 'meta', 'errors', 'attempts'], 'readwrite');
+    const tx = db.transaction(['sessions', 'days', 'meta', 'errors', 'attempts', 'cards', 'reviews'], 'readwrite');
     const lists: Array<[StoreName, unknown[]]> = [
       ['sessions', file.sessions],
       ['days', file.days],
       ['errors', file.errors ?? []],
       ['attempts', file.attempts ?? []],
+      ['cards', file.cards ?? []],
+      ['reviews', file.reviews ?? []],
     ];
     for (const [name, items] of lists) {
       const st = tx.objectStore(name);
