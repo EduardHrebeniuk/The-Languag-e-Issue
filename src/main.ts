@@ -11,12 +11,13 @@ import { renderMore } from './pages/more.ts';
 import { scheduler } from './logic/srs.ts';
 import { renderResources } from './pages/resources.ts';
 import { renderToday, tickToday } from './pages/today.ts';
+import { renderLesson, tickLesson } from './pages/lesson.ts';
 import { checkTimer, loadTimer, timerState } from './timer.ts';
 import { icon, isIconName } from './icons.ts';
 import { h, toast } from './ui.ts';
 
 const root = document.getElementById('app')!;
-const routes = ['today', 'grammar', 'words', 'reader', 'more', 'library', 'stats', 'resources', 'data'] as const;
+const routes = ['today', 'lesson', 'grammar', 'words', 'reader', 'more', 'library', 'stats', 'resources', 'data'] as const;
 /** Розділи без власної кнопки в меню підсвічують кнопку «Ще». */
 const UNDER_MORE: Route[] = ['library', 'stats', 'resources', 'data'];
 type Route = (typeof routes)[number];
@@ -34,12 +35,13 @@ function currentRoute(): Route {
 async function render(): Promise<void> {
   const route = currentRoute();
   document.querySelectorAll<HTMLAnchorElement>('.nav a').forEach((a) => {
-    const on = a.dataset.route === route || (a.dataset.route === 'more' && UNDER_MORE.includes(route));
+    const on = a.dataset.route === route || (a.dataset.route === 'more' && UNDER_MORE.includes(route)) || (a.dataset.route === 'today' && route === 'lesson');
     a.classList.toggle('on', on);
     if (on) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   if (route === 'today') await renderToday(root);
+  else if (route === 'lesson') await renderLesson(root);
   else if (route === 'grammar') await renderGrammar(root, hashParts().slice(1));
   else if (route === 'words') await renderWords(root, hashParts().slice(1));
   else if (route === 'reader') await renderReader(root, hashParts().slice(1));
@@ -54,10 +56,13 @@ async function tick(): Promise<void> {
   if (!timerState()) return;
   const done = await checkTimer();
   if (done) {
-    toast('15 хвилин! Блок записано.');
+    toast(currentRoute() === 'lesson' ? '15 хвилин! Блок записано. Урок можна спокійно закінчити.' : '15 хвилин! Блок записано.');
     if (currentRoute() === 'today') await render();
+    else if (currentRoute() === 'lesson') tickLesson(root);
   } else if (currentRoute() === 'today') {
     tickToday(root);
+  } else if (currentRoute() === 'lesson') {
+    tickLesson(root);
   }
 }
 

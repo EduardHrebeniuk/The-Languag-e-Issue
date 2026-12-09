@@ -498,7 +498,7 @@ button.tile:disabled { cursor: default; opacity: 0.85; }
   cursor: pointer;
 }
 .option.right { border: 2px solid var(--accent); background: var(--accent-soft); font-weight: 600; }
-.option.picked { border-style: dashed; }
+.option.picked { border-style: dashed; opacity: 0.75; text-decoration: line-through; text-decoration-thickness: 1px; }
 .feedback { display: grid; gap: 10px; }
 .feedback:empty { display: none; }
 .answer-line {
@@ -639,3 +639,16 @@ textarea.answer { font-size: 1.1rem; resize: vertical; }
 .deck-row .btn.small { padding: 6px 10px; min-height: 36px; font-size: 0.9rem; }
 .switch.small { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; white-space: nowrap; }
 .switch.small input { width: 18px; height: 18px; accent-color: var(--coral); }
+
+/* ---- Урок блоку ---- */
+.lesson-head { display: grid; gap: 8px; padding: 12px 14px; }
+.lesson-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lesson-clock { font-family: var(--font-hand, inherit); font-size: 1.9rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.lesson-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.85rem; }
+.lesson-steps li { padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--line); color: var(--muted); }
+.lesson-steps li.on { background: var(--accent); color: var(--accent-text); border: 1px solid var(--accent); font-weight: 600; }
+.lesson-steps li.done { border-style: solid; }
+.lesson-body, .exercise { display: grid; gap: 12px; }
+.ok-line { font-weight: 600; }
+.input.answer { font-size: 1.1rem; }
+.lesson-top .btn { width: auto; flex: 0 0 auto; min-height: 36px; padding: 4px 14px; }

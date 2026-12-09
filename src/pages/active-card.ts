@@ -70,7 +70,7 @@ export function renderExercise(box: HTMLElement, card: Card, mode: Mode, pools: 
     );
     onAnswer(o, typed);
   };
-  const dontKnow = () => h('button', { class: 'btn ghost', type: 'button', onclick: () => answer('unknown') }, 'Не знаю');
+  const dontKnow = () => h('button', { class: 'btn', type: 'button', onclick: () => answer('unknown') }, 'Не знаю');
 
   if (mode === 'pick-meaning') {
     const isWord = card.kind === 'word';
@@ -192,7 +192,7 @@ export function renderExercise(box: HTMLElement, card: Card, mode: Mode, pools: 
   };
   actions.append(
     h('button', { class: 'btn primary', type: 'button', onclick: () => submit(input.value.trim()) }, 'Перевірити'),
-    h('button', { class: 'btn ghost', type: 'button', onclick: () => submit('') }, 'Не знаю'),
+    h('button', { class: 'btn', type: 'button', onclick: () => submit('') }, 'Не знаю'),
   );
   input.addEventListener('keydown', (e) => {
     const ke = e as KeyboardEvent;

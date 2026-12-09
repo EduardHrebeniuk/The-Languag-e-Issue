@@ -69,3 +69,12 @@ test('плитки й пропуск у реченні', () => {
   assert.equal(gapWord('I play Dota every evening.'), 'evening');
   assert.equal(gapWord('Tom and Mary are in Boston.'), null);
 });
+
+test('кроки уроку залежать від блоку й етапу', async () => {
+  const { lessonSteps } = await import('../src/logic/lesson-plan.ts');
+  assert.deepEqual(lessonSteps(1, 1, true), ['cards', 'grammar', 'quiz', 'done']);
+  assert.deepEqual(lessonSteps(1, 1, false), ['cards', 'quiz', 'done']);
+  assert.deepEqual(lessonSteps(2, 2, true), ['input', 'quiz', 'done']);
+  assert.deepEqual(lessonSteps('bonus', 1, true), ['cards', 'quiz', 'done']);
+  assert.deepEqual(lessonSteps(1, 0, true), ['input', 'done']);
+});
