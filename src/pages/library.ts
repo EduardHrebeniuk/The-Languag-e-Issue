@@ -72,7 +72,7 @@ async function renderList(root: HTMLElement): Promise<void> {
     visible.length
       ? h('ul', { class: 'word-list' },
           ...visible.map((i) =>
-            h('li', { class: 'card lib-item' },
+            h('li', { class: 'card panel lib-item' },
               h('div', { class: 'resource-head' },
                 h('strong', {}, i.title),
                 h('span', { class: 'tag' }, i.level),
@@ -82,11 +82,11 @@ async function renderList(root: HTMLElement): Promise<void> {
               h('div', { class: 'row lib-actions' },
                 i.url ? h('a', { class: 'btn', href: i.url, target: '_blank', rel: 'noopener' }, 'Відкрити') : null,
                 i.textId ? h('a', { class: 'btn', href: `#/reader/${i.textId}` }, 'У Читалці') : null,
-                h('a', { class: 'btn ghost', href: `#/library/edit/${i.id}` }, 'Змінити'),
+                h('a', { class: 'btn', href: `#/library/edit/${i.id}` }, 'Змінити'),
               ),
               h('div', { class: 'chips', role: 'group', 'aria-label': 'Цікаво чи ні' },
-                chip('👍 Цікаво', i.liked === true, () => void setLiked(i, i.liked === true ? undefined : true)),
-                chip('👎 Ні', i.liked === false, () => void setLiked(i, i.liked === false ? undefined : false)),
+                chip('Цікаво', i.liked === true, () => void setLiked(i, i.liked === true ? undefined : true)),
+                chip('Ні', i.liked === false, () => void setLiked(i, i.liked === false ? undefined : false)),
               ),
             ),
           ),

@@ -5,6 +5,7 @@ import { cardStatus } from '../logic/srs.ts';
 import { speak, canSpeak } from '../speech.ts';
 import type { ReaderText, WordState } from '../types.ts';
 import { fill, h, toast } from '../ui.ts';
+import { icon } from '../icons.ts';
 
 const STATE_NAMES: Record<WordState, string> = { new: 'Нове', learning: 'Вчу', known: 'Знаю' };
 
@@ -143,7 +144,7 @@ async function renderText(root: HTMLElement, t: ReaderText): Promise<void> {
   const tokens = tokenize(t.body);
   const spans = new Map<string, HTMLElement[]>();
   const covEl = h('div', { class: 'coverage card' });
-  const sheet = h('div', { class: 'sheet', hidden: true, role: 'dialog', 'aria-label': 'Слово' });
+  const sheet = h('div', { class: 'card sheet', hidden: true, role: 'dialog', 'aria-label': 'Слово' });
 
   const drawCoverage = () => {
     const c = coverage(tokens, statuses);
@@ -188,10 +189,10 @@ async function renderText(root: HTMLElement, t: ReaderText): Promise<void> {
     fill(sheet,
       h('div', { class: 'sheet-head' },
         h('strong', { class: 'answer-big' }, tok.text),
-        canSpeak() ? h('button', { class: 'icon-btn', 'aria-label': 'Послухати слово', onclick: () => speak(tok.text, 0.8) }, '🔊') : null,
-        h('button', { class: 'icon-btn', 'aria-label': 'Закрити', onclick: () => (sheet.hidden = true) }, '×'),
+        canSpeak() ? h('button', { class: 'icon-btn', 'aria-label': 'Послухати слово', onclick: () => speak(tok.text, 0.8) }, icon('speak')) : null,
+        h('button', { class: 'icon-btn', 'aria-label': 'Закрити', onclick: () => (sheet.hidden = true) }, icon('close')),
       ),
-      h('p', { class: 'small' }, sentence, ' ', canSpeak() ? h('button', { class: 'icon-btn', 'aria-label': 'Послухати речення', onclick: () => speak(sentence) }, '🔊') : null),
+      h('p', { class: 'small' }, sentence, ' ', canSpeak() ? h('button', { class: 'icon-btn', 'aria-label': 'Послухати речення', onclick: () => speak(sentence) }, icon('speak')) : null),
       h('div', { class: 'chips', role: 'group', 'aria-label': 'Статус слова' }, ...buttons),
       h('div', { class: 'row' },
         h('button', {

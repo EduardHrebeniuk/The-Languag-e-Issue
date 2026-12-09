@@ -19,6 +19,7 @@ import { cardStatus, recallRate } from '../logic/srs.ts';
 import { FOCUS, addDays, reportMarkdown, twoDaysMissed, weekReport } from '../logic/stats.ts';
 import type { DayKind } from '../types.ts';
 import { fill, h, toast } from '../ui.ts';
+import { icon } from '../icons.ts';
 
 let weekOffset = 0; // 0 — цей тиждень, -1 — минулий
 
@@ -173,7 +174,7 @@ export async function renderStats(root: HTMLElement): Promise<void> {
                     await deleteLevel(l.date);
                     void renderStats(root);
                   },
-                }, '×'),
+                }, icon('close')),
               ),
             ),
           )
