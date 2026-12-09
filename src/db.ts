@@ -77,7 +77,8 @@ export async function getMeta<T>(key: string): Promise<T | undefined> {
 
 export async function setMeta(key: string, value: unknown): Promise<void> {
   const st = await store('meta', 'readwrite');
-  await wrap(value === undefined ? st.delete(key) : st.put(value, key));
+  if (value === undefined) await wrap(st.delete(key));
+  else await wrap(st.put(value, key));
 }
 
 async function allMeta(): Promise<Record<string, unknown>> {
