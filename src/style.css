@@ -551,6 +551,11 @@ textarea.answer { font-size: 1.1rem; resize: vertical; }
 .answer-big { font-size: 1.4rem; font-weight: 700; }
 .card-img { margin: 0; display: grid; gap: 4px; }
 .card-img img { width: 100%; max-height: 220px; object-fit: contain; border-radius: 10px; background: var(--white-ish); }
+.card-img.icon { justify-items: center; }
+.card-img.icon img { width: 96px; height: 96px; background: none; }
+.card-img.icon figcaption { display: none; }
+.credits { display: grid; gap: 0; }
+.credits p { margin: 0; }
 .grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .grade {
   display: grid;
@@ -621,3 +626,16 @@ textarea.answer { font-size: 1.1rem; resize: vertical; }
 .lib-item p { margin: 4px 0; }
 .lib-actions { justify-content: flex-start; margin: 8px 0; }
 .level-form { margin-top: 10px; }
+
+/* Колоди в «Словнику» */
+.deck-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px dashed rgba(66, 81, 117, 0.35);
+}
+.deck-row .btn.small { padding: 6px 10px; min-height: 36px; font-size: 0.9rem; }
+.switch.small { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; white-space: nowrap; }
+.switch.small input { width: 18px; height: 18px; accent-color: var(--coral); }

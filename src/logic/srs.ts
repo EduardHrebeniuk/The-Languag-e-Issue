@@ -13,6 +13,7 @@ export const KIND_NAMES: Record<CardKind, string> = {
   cloze: 'Заповни пропуск',
   chunk: 'Готова фраза',
   grammar: 'Граматика',
+  sentence: 'Речення',
 };
 
 type Scheduler = Awaited<ReturnType<typeof DefaultScheduler>>;

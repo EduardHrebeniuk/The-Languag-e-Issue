@@ -86,7 +86,10 @@ export interface Attempt {
 
 // ---- Словник ----
 
-export type CardKind = 'word' | 'cloze' | 'chunk' | 'grammar';
+export type CardKind = 'word' | 'cloze' | 'chunk' | 'grammar' | 'sentence';
+
+/** Готові колоди, що йдуть разом із застосунком. */
+export type DeckId = 'words' | 'sentences';
 
 /** Картка «Словника». Завжди з реченням із контексту (принцип 6). */
 export interface Card {
@@ -110,6 +113,14 @@ export interface Card {
   license?: string;
   author?: string;
   tags: string[];
+  /** З якої готової колоди картка (немає — власна або з Anki). */
+  deck?: DeckId;
+  /** Інші значення слова (дрібно на звороті). */
+  otherMeanings?: string[];
+  /** Пояснення простою англійською. */
+  definition?: string;
+  /** Додаткові рядки атрибуції (напр. звідки переклад слова). */
+  credits?: string[];
   /** Стан картки ts-fsrs (дати — рядками ISO). */
   fsrs: unknown;
   /** Коли показати наступного разу (ISO) — копія з fsrs для сортування. */
