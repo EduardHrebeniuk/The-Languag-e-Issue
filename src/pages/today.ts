@@ -27,6 +27,7 @@ import {
 } from '../timer.ts';
 import type { Block, DayKind, Session, SessionType, Stage } from '../types.ts';
 import { fill, h, toast } from '../ui.ts';
+import { topicByWeek } from '../data/grammar.ts';
 
 const WEEKDAY = new Intl.DateTimeFormat('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -36,7 +37,13 @@ function blockLabel(b: Block): string {
 
 export async function renderToday(root: HTMLElement): Promise<void> {
   const today = dateKey();
-  const [sessions, days, stageMeta] = await Promise.all([allSessions(), allDays(), getMeta<Stage>('stage')]);
+  const [sessions, days, stageMeta, grammarWeek] = await Promise.all([
+    allSessions(),
+    allDays(),
+    getMeta<Stage>('stage'),
+    getMeta<number>('grammarWeek'),
+  ]);
+  const topic = topicByWeek(grammarWeek ?? 1);
   const stage: Stage = stageMeta ?? 0;
   const kinds = new Map(days.map((d) => [d.date, d.kind]));
   const kind: DayKind = kinds.get(today) ?? 'normal';
@@ -133,6 +140,12 @@ export async function renderToday(root: HTMLElement): Promise<void> {
     kindSwitch,
     ticket,
     blocks,
+    stage >= 1 && topic
+      ? h('a', { class: 'card link-card', href: `#/grammar/${topic.week}` },
+          h('span', { 'aria-hidden': 'true' }, '🧩'),
+          h('span', {}, h('span', { class: 'muted small' }, 'Граматика тижня (сесія ≈7 хв)'), h('br'), topic.title),
+        )
+      : null,
     timer,
     list,
     stats,
