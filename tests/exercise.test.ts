@@ -78,3 +78,13 @@ test('кроки уроку залежать від блоку й етапу', a
   assert.deepEqual(lessonSteps('bonus', 1, true), ['cards', 'quiz', 'done']);
   assert.deepEqual(lessonSteps(1, 0, true), ['input', 'done']);
 });
+
+test('бал EF SET: перевірка і рядок історії', async () => {
+  const { parseScore, levelLine } = await import('../src/logic/level.ts');
+  assert.equal(parseScore('35'), 35);
+  assert.equal(parseScore(''), undefined);
+  assert.equal(parseScore('101'), null);
+  assert.equal(parseScore('3.5'), null);
+  assert.equal(levelLine({ date: '2026-12-09', efsetScore: 35, readingScore: 30, listeningScore: 40 }), '2026-12-09 · EF SET 35 (читання 30, слухання 40)');
+  assert.equal(levelLine({ date: '2026-12-09' }), '2026-12-09');
+});

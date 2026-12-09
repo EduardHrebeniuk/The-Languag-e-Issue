@@ -12,14 +12,15 @@ import { scheduler } from './logic/srs.ts';
 import { renderResources } from './pages/resources.ts';
 import { renderToday, tickToday } from './pages/today.ts';
 import { renderLesson, tickLesson } from './pages/lesson.ts';
+import { renderLevel } from './pages/level-ui.ts';
 import { checkTimer, loadTimer, timerState } from './timer.ts';
 import { icon, isIconName } from './icons.ts';
 import { h, toast } from './ui.ts';
 
 const root = document.getElementById('app')!;
-const routes = ['today', 'lesson', 'grammar', 'words', 'reader', 'more', 'library', 'stats', 'resources', 'data'] as const;
+const routes = ['today', 'lesson', 'grammar', 'words', 'reader', 'more', 'library', 'stats', 'resources', 'data', 'level'] as const;
 /** Розділи без власної кнопки в меню підсвічують кнопку «Ще». */
-const UNDER_MORE: Route[] = ['library', 'stats', 'resources', 'data'];
+const UNDER_MORE: Route[] = ['library', 'stats', 'resources', 'data', 'level'];
 type Route = (typeof routes)[number];
 
 /** Частини адреси після #/: '#/grammar/4/1' → ['grammar', '4', '1']. */
@@ -48,6 +49,7 @@ async function render(): Promise<void> {
   else if (route === 'more') renderMore(root);
   else if (route === 'library') await renderLibrary(root, hashParts().slice(1));
   else if (route === 'stats') await renderStats(root);
+  else if (route === 'level') await renderLevel(root);
   else if (route === 'resources') renderResources(root);
   else await renderData(root);
 }

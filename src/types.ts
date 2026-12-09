@@ -184,7 +184,12 @@ export interface LibraryItem {
 
 export interface LevelCheck {
   date: string;
+  /** Загальний бал EF SET (0–100). */
   efsetScore?: number;
+  readingScore?: number;
+  listeningScore?: number;
+  /** Посилання на сертифікат / сторінку результату. */
+  certificateUrl?: string;
   voiceNoteNote?: string; // нотатка про голосове на 1 хв
 }
 
