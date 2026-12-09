@@ -16,7 +16,6 @@ export const KIND_NAMES: Record<CardKind, string> = {
 };
 
 type Scheduler = Awaited<ReturnType<typeof DefaultScheduler>>;
-type FsrsCard = ReturnType<Scheduler['newCard']>;
 
 let schedulerPromise: Promise<Scheduler> | null = null;
 
@@ -34,16 +33,17 @@ export function scheduler(): Promise<Scheduler> {
 }
 
 /** Стан FSRS зберігаємо як звичайний обʼєкт (дати — рядками), щоб він переживав експорт у JSON. */
-function toPlain(c: FsrsCard): Record<string, unknown> {
+function toPlain(c: unknown): Record<string, unknown> {
   return JSON.parse(JSON.stringify(c)) as Record<string, unknown>;
 }
 
-function revive(plain: unknown): FsrsCard {
+/** Повертає дати назад у вигляд Date, як того чекає ts-fsrs. (Тип never — бо типи бібліотеки дуже складні.) */
+function revive(plain: unknown): never {
   const c = { ...(plain as Record<string, unknown>) };
   for (const k of ['dueAt', 'lastReviewAt']) {
     if (typeof c[k] === 'string') c[k] = new Date(c[k] as string);
   }
-  return c as unknown as FsrsCard;
+  return c as never;
 }
 
 export async function newFsrsState(now = new Date()): Promise<{ fsrs: unknown; due: string }> {
@@ -79,7 +79,7 @@ export async function previewIntervals(card: Card, now = new Date()): Promise<Re
   const s = await scheduler();
   const out = {} as Record<Grade, string>;
   for (const item of s.preview({ card: revive(card.fsrs), now })) {
-    const due = new Date((item.card as FsrsCard).dueAt as unknown as string | Date);
+    const due = new Date((item.card as { dueAt: Date }).dueAt);
     out[item.grade as Grade] = formatInterval(due.getTime() - now.getTime());
   }
   return out;

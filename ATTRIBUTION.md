@@ -11,6 +11,13 @@
 кожен елемент зберігатиме поля `source`, `sourceUrl`, `license`, `author`, а цей файл
 доповнюватиметься конкретними авторами (для аудіо Tatoeba — ім'я диктора).
 
+## Бібліотеки в коді
+
+| Бібліотека | Ліцензія | Навіщо |
+| --- | --- | --- |
+| [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | MIT | Розклад інтервальних повторів (FSRS) |
+| [@open-spaced-repetition/srs-kit](https://github.com/open-spaced-repetition) | BSD-3-Clause | Допоміжна частина ts-fsrs |
+
 ## Відкриті джерела
 
 | Джерело | Посилання | Ліцензія | Автор / правовласник | Примітка |
@@ -24,7 +31,7 @@
 | Lingua Libre | https://lingualibre.org | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Диктори Lingua Libre | Ім'я диктора — для кожного файла |
 | Wikimedia Commons | https://commons.wikimedia.org | Ліцензія кожного файла окремо | Автори файлів | Зберігати автора й ліцензію файла |
 | OpenMoji | https://openmoji.org | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | OpenMoji | «All emojis designed by OpenMoji – the open-source emoji and icon project. License: CC BY-SA 4.0» |
-| Openverse | https://openverse.org | Ліцензія кожного зображення окремо (з відповіді API) | Автори зображень | Зберігаємо URL + автора + ліцензію, файл не копіюємо |
+| Openverse | https://openverse.org | Ліцензія кожного зображення окремо (з відповіді API) | Автори зображень | Зберігаємо URL + автора + ліцензію, файл не копіюємо. Пошук — лише `license_type=commercial` (без NC) |
 | LibriVox | https://librivox.org | Суспільне надбання | Волонтери LibriVox | Лише посилання |
 | Standard Ebooks | https://standardebooks.org | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Standard Ebooks | Тексти — суспільне надбання в США |
 
