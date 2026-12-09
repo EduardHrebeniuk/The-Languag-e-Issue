@@ -10,13 +10,15 @@ import {
   buildQueue,
   cardStatus,
   containsWord,
+  isNew,
   newFsrsState,
   previewIntervals,
   recallRate,
   type Grade,
   type Limits,
 } from '../logic/srs.ts';
-import type { Card, CardKind } from '../types.ts';
+import type { Card, CardKind, DeckId, Review } from '../types.ts';
+import { DECK_NAMES, DEFAULT_DECK_SETTINGS, deckProgress, itemToCard, planTopUp, type DeckData, type DeckSettings } from '../logic/decks.ts';
 import { fill, h, toast } from '../ui.ts';
 import { icon } from '../icons.ts';
 import { cardBack, cardFront, highlighted, searchImages, sourceLine } from './card-ui.ts';
@@ -26,10 +28,63 @@ export async function getLimits(): Promise<Limits> {
   return { ...DEFAULT_LIMITS, ...((await getMeta<Partial<Limits>>('srsLimits')) ?? {}) };
 }
 
-/** Маршрути: #/words, #/words/review, #/words/new, #/words/edit/<id>, #/words/import, #/words/list */
+// ---- Готові колоди ----
+
+let deckData: Promise<DeckData> | null = null;
+
+/** Завантажує колоди один раз (файли потім лежать у кеші service worker — працюють без інтернету). */
+function loadDecks(): Promise<DeckData> {
+  deckData ??= (async () => {
+    const get = async (name: string) => {
+      const res = await fetch(`./data/decks/${name}.json`);
+      if (!res.ok) throw new Error(`Колода ${name}: ${res.status}`);
+      return res.json();
+    };
+    const [words, sentences] = await Promise.all([get('words'), get('sentences')]);
+    return { words, sentences } as DeckData;
+  })();
+  deckData.catch(() => (deckData = null));
+  return deckData;
+}
+
+export async function getDeckSettings(): Promise<DeckSettings> {
+  return { ...DEFAULT_DECK_SETTINGS, ...((await getMeta<Partial<DeckSettings>>('deckSettings')) ?? {}) };
+}
+
+/**
+ * Додає в Словник кілька наступних карток із колод — рівно стільки, щоб нових «в очікуванні»
+ * було не більше, ніж нових на день. Решта колоди чекає у файлі й ніде не рахується як борг.
+ */
+export async function ensureDeckCards(): Promise<void> {
+  const [cards, limits, settings] = await Promise.all([allCards(), getLimits(), getDeckSettings()]);
+  const pending = cards.filter((c) => c.deck && settings[c.deck] && isNew(c)).length;
+  if (pending >= limits.newPerDay) return;
+  let data: DeckData;
+  try {
+    data = await loadDecks();
+  } catch {
+    return; // немає інтернету при першому запуску — спробуємо наступного разу
+  }
+  const picks = planTopUp(data, new Set(cards.map((c) => c.id)), pending, limits.newPerDay, settings);
+  if (!picks.length) return;
+  const now = Date.now();
+  const st = await newFsrsState(new Date(now));
+  await putCards(picks.map((p, i) => itemToCard(p.deck, p.item, st.fsrs, st.due, new Date(now + i).toISOString())));
+}
+
+export type ReviewFilter = DeckId | 'own';
+
+const FILTER_NAMES: Record<ReviewFilter, string> = { ...DECK_NAMES, own: 'Мої картки' };
+
+function matchesFilter(c: Card, f?: ReviewFilter): boolean {
+  if (!f) return true;
+  return f === 'own' ? !c.deck : c.deck === f;
+}
+
+/** Маршрути: #/words, #/words/review, #/words/review/<words|sentences|own>, #/words/new, #/words/edit/<id>, #/words/import, #/words/list */
 export async function renderWords(root: HTMLElement, parts: string[]): Promise<void> {
   const [a, b] = parts;
-  if (a === 'review') return renderReview(root);
+  if (a === 'review') return renderReview(root, b && b in FILTER_NAMES ? (b as ReviewFilter) : undefined);
   if (a === 'new') return renderForm(root);
   if (a === 'edit' && b) return renderForm(root, await getCard(b));
   if (a === 'import') return renderImport(root);
@@ -39,6 +94,7 @@ export async function renderWords(root: HTMLElement, parts: string[]): Promise<v
 
 /** Скільки карток чекає сьогодні (для екрана «Сьогодні»). */
 export async function todayCount(): Promise<number> {
+  await ensureDeckCards();
   const q = buildQueue(await allCards(), await allReviews(), new Date(), await getLimits());
   return q.due.length + q.fresh.length;
 }
@@ -46,7 +102,9 @@ export async function todayCount(): Promise<number> {
 // ---- Огляд ----
 
 async function renderHome(root: HTMLElement): Promise<void> {
-  const [cards, reviews, limits] = await Promise.all([allCards(), allReviews(), getLimits()]);
+  await ensureDeckCards();
+  const [cards, reviews, limits, deckSettings] = await Promise.all([allCards(), allReviews(), getLimits(), getDeckSettings()]);
+  const decks = await loadDecks().catch(() => null);
   const q = buildQueue(cards, reviews, new Date(), limits);
   const counts = { new: 0, learning: 0, known: 0 };
   cards.forEach((c) => counts[cardStatus(c)]++);
@@ -82,6 +140,7 @@ async function renderHome(root: HTMLElement): Promise<void> {
     pct !== null && pct < 80
       ? h('div', { class: 'card soft small' }, `За тиждень ти згадав ${pct}% карток. Можна брати менше нових слів на день — тоді повтори йтимуть легше.`)
       : null,
+    deckSection(root, cards, reviews, limits, deckSettings, decks),
     h('section', { class: 'card' },
       h('h2', {}, 'Накопичено'),
       h('dl', { class: 'stats' },
@@ -109,10 +168,54 @@ async function renderHome(root: HTMLElement): Promise<void> {
   );
 }
 
+/** Блок «Готові колоди»: що вже додано, вмикання колод і повтор лише однієї колоди. */
+function deckSection(root: HTMLElement, cards: Card[], reviews: Review[], limits: Limits, settings: DeckSettings, decks: DeckData | null): HTMLElement {
+  const now = new Date();
+  const totals: Record<DeckId, number | null> = { words: decks?.words.length ?? null, sentences: decks?.sentences.length ?? null };
+  const toggle = async (deck: DeckId, on: boolean) => {
+    await setMeta('deckSettings', { ...settings, [deck]: on });
+    if (!on) {
+      // Ще не бачені картки вимкненої колоди прибираємо — їх легко додати знову.
+      for (const c of cards) if (c.deck === deck && isNew(c)) await deleteCard(c.id);
+    }
+    toast(on ? `Колода «${DECK_NAMES[deck]}» увімкнена` : `Колода «${DECK_NAMES[deck]}» на паузі`);
+    void renderHome(root);
+  };
+  const row = (f: ReviewFilter) => {
+    const own = f === 'own';
+    const list = cards.filter((c) => matchesFilter(c, f));
+    const q = buildQueue(list, reviews, now, limits);
+    const n = q.due.length + q.fresh.length;
+    const added = own ? list.length : deckProgress(cards, f as DeckId);
+    const total = own ? null : totals[f as DeckId];
+    return h('div', { class: 'deck-row' },
+      h('div', {},
+        h('strong', {}, FILTER_NAMES[f]),
+        h('div', { class: 'muted tiny' }, own ? `${added} карток` : `у вивченні: ${added}${total ? ` з ${total}` : ''}`),
+      ),
+      own ? h('span') : h('label', { class: 'switch small' },
+        h('input', { type: 'checkbox', checked: settings[f as DeckId], onchange: (e: Event) => void toggle(f as DeckId, (e.target as HTMLInputElement).checked) }),
+        ' нові',
+      ),
+      n ? h('a', { class: 'btn small', href: `#/words/review/${f}` }, `Повтор (${n})`) : h('span', { class: 'muted tiny' }, 'на сьогодні все'),
+    );
+  };
+  return h('section', { class: 'card' },
+    h('h2', {}, 'Колоди'),
+    h('p', { class: 'muted small' }, 'На «Сьогодні» всі колоди йдуть однією чергою. Тут можна повторити лише одну.'),
+    row('words'),
+    row('sentences'),
+    row('own'),
+    h('p', { class: 'muted tiny' }, 'Нові з колод: 2 слова, потім 1 речення. Поставиш колоду на паузу — нові з неї не додаються.'),
+  );
+}
+
 // ---- Повтор ----
 
-async function renderReview(root: HTMLElement): Promise<void> {
-  const [cards, reviews, limits] = await Promise.all([allCards(), allReviews(), getLimits()]);
+async function renderReview(root: HTMLElement, filter?: ReviewFilter): Promise<void> {
+  await ensureDeckCards();
+  const [allList, reviews, limits] = await Promise.all([allCards(), allReviews(), getLimits()]);
+  const cards = allList.filter((c) => matchesFilter(c, filter));
   const q = buildQueue(cards, reviews, new Date(), limits);
   // Нові вкраплюємо між старими: після кожних 3 повторів — одна нова.
   const queue: Card[] = [];
@@ -170,7 +273,7 @@ async function renderReview(root: HTMLElement): Promise<void> {
     fill(root,
       h('header', { class: 'drill-head' },
         h('a', { class: 'muted small', href: '#/words' }, '← Словник'),
-        h('div', { class: 'muted small' }, `Зроблено: ${done} · у черзі: ${queue.length + 1}`),
+        h('div', { class: 'muted small' }, filter ? `${FILTER_NAMES[filter]} · ` : '', `Зроблено: ${done} · у черзі: ${queue.length + 1}`),
       ),
       h('section', { class: 'card' }, h('div', { class: 'tag' }, KIND_NAMES[card.kind]), cardFront(card)),
       typed,
@@ -205,6 +308,7 @@ const KIND_HELP: Record<CardKind, string> = {
   cloze: 'Слово ховається в реченні — треба згадати, яке воно.',
   chunk: 'Готова фраза: бачиш переклад — згадуєш фразу англійською.',
   grammar: 'Правильне речення: бачиш українською — кажеш англійською.',
+  sentence: 'Ціле речення: читаєш англійською — згадуєш, про що воно.',
 };
 
 async function renderForm(root: HTMLElement, existing?: Card): Promise<void> {
