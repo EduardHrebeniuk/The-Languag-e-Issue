@@ -2,6 +2,14 @@
 import { allLibrary, allTexts, deleteLibraryItem, newId, putLibraryItem } from '../db.ts';
 import type { Level, LibraryItem, LibraryTopic } from '../types.ts';
 import { fill, h, toast } from '../ui.ts';
+import { isReadyId, mergeLibrary, sortReady } from '../logic/ready-texts.ts';
+import { loadReady } from './reader.ts';
+
+/** Власні записи + готові тексти (готовий запис зберігається в базі, щойно його змінили чи позначили). */
+async function libraryItems(): Promise<LibraryItem[]> {
+  const ready = await loadReady().catch(() => null);
+  return mergeLibrary(await allLibrary(), ready ? sortReady(ready.texts) : []);
+}
 
 export const TOPIC_NAMES: Record<LibraryTopic, string> = {
   games: 'Ігри',
@@ -23,20 +31,24 @@ const LEVELS: Level[] = ['A1', 'A2', 'B1', 'B2'];
 let topicFilter: LibraryTopic | 'all' = 'all';
 let levelFilter: Level | 'all' = 'all';
 let likedFilter: 'all' | 'liked' | 'unsure' = 'all';
+let originFilter: 'all' | 'mine' | 'ready' = 'all';
 
 /** Маршрути: #/library, #/library/new, #/library/edit/<id> */
 export async function renderLibrary(root: HTMLElement, parts: string[]): Promise<void> {
   const [a, b] = parts;
   if (a === 'new') return renderForm(root);
   if (a === 'edit' && b) {
-    const item = (await allLibrary()).find((i) => i.id === b);
+    const item = (await libraryItems()).find((i) => i.id === b);
     if (item) return renderForm(root, item);
   }
   return renderList(root);
 }
 
 async function renderList(root: HTMLElement): Promise<void> {
-  const items = (await allLibrary()).sort((x, y) => ((x.createdAt ?? '') < (y.createdAt ?? '') ? 1 : -1));
+  // Спершу власні (новіші вгорі), далі готові тексти від легших до складніших.
+  const merged = await libraryItems();
+  const own = merged.filter((i) => !isReadyId(i.id)).sort((x, y) => ((x.createdAt ?? '') < (y.createdAt ?? '') ? 1 : -1));
+  const items = [...own, ...merged.filter((i) => isReadyId(i.id))];
   const rerender = () => void renderList(root);
   const chip = (label: string, on: boolean, onclick: () => void) =>
     h('button', { class: `chip ${on ? 'on' : ''}`, 'aria-pressed': on, onclick }, label);
@@ -45,7 +57,8 @@ async function renderList(root: HTMLElement): Promise<void> {
     (i) =>
       (topicFilter === 'all' || i.topic === topicFilter) &&
       (levelFilter === 'all' || i.level === levelFilter) &&
-      (likedFilter === 'all' || (likedFilter === 'liked' ? i.liked === true : i.liked === undefined)),
+      (likedFilter === 'all' || (likedFilter === 'liked' ? i.liked === true : i.liked === undefined)) &&
+      (originFilter === 'all' || (originFilter === 'ready') === isReadyId(i.id)),
   );
 
   const setLiked = async (i: LibraryItem, v: boolean | undefined) => {
@@ -69,6 +82,11 @@ async function renderList(root: HTMLElement): Promise<void> {
       chip('Цікаво', likedFilter === 'liked', () => { likedFilter = likedFilter === 'liked' ? 'all' : 'liked'; rerender(); }),
       chip('Ще не вирішив', likedFilter === 'unsure', () => { likedFilter = likedFilter === 'unsure' ? 'all' : 'unsure'; rerender(); }),
     ),
+    h('div', { class: 'chips', role: 'group', 'aria-label': 'Чиї записи' },
+      chip('Усе', originFilter === 'all', () => { originFilter = 'all'; rerender(); }),
+      chip('Мої', originFilter === 'mine', () => { originFilter = 'mine'; rerender(); }),
+      chip('Готові тексти', originFilter === 'ready', () => { originFilter = 'ready'; rerender(); }),
+    ),
     visible.length
       ? h('ul', { class: 'word-list' },
           ...visible.map((i) =>
@@ -80,8 +98,8 @@ async function renderList(root: HTMLElement): Promise<void> {
               h('p', { class: 'muted small' }, TOPIC_NAMES[i.topic], i.kind ? ` · ${KIND_NAMES[i.kind]}` : ''),
               i.note ? h('p', { class: 'small' }, i.note) : null,
               h('div', { class: 'row lib-actions' },
-                i.url ? h('a', { class: 'btn', href: i.url, target: '_blank', rel: 'noopener' }, 'Відкрити') : null,
-                i.textId ? h('a', { class: 'btn', href: `#/reader/${i.textId}` }, 'У Читалці') : null,
+                i.textId ? h('a', { class: 'btn primary', href: `#/reader/${i.textId}` }, 'Читати') : null,
+                i.url ? h('a', { class: 'btn', href: i.url, target: '_blank', rel: 'noopener' }, isReadyId(i.id) ? 'Джерело' : 'Відкрити') : null,
                 h('a', { class: 'btn', href: `#/library/edit/${i.id}` }, 'Змінити'),
               ),
               h('div', { class: 'chips', role: 'group', 'aria-label': 'Цікаво чи ні' },
@@ -92,6 +110,7 @@ async function renderList(root: HTMLElement): Promise<void> {
           ),
         )
       : h('p', { class: 'muted' }, items.length ? 'За цим фільтром нічого немає.' : 'Поки порожньо. Ідеї — на сторінці «Ресурси»: VOA, StoryWeaver, LibriVox.'),
+    h('p', { class: 'muted tiny' }, 'Готові тексти: уроки VOA Let’s Learn English (суспільне надбання) та історії StoryWeaver (CC BY 4.0, автори — на сторінці тексту).'),
     h('p', { class: 'muted tiny' }, 'YouTube та інші закриті матеріали — лише посилання для себе; вони живуть тільки в цьому браузері.'),
   );
 }
@@ -123,7 +142,7 @@ async function renderForm(root: HTMLElement, existing?: LibraryItem): Promise<vo
       topic: topic.value as LibraryTopic,
       kind: kind.value as LibraryItem['kind'],
       note: note.value.trim() || undefined,
-      textId: textSel.value || undefined,
+      textId: textSel.value || (existing && isReadyId(existing.id) ? existing.textId : undefined),
     });
     location.hash = '#/library';
   };
@@ -145,11 +164,11 @@ async function renderForm(root: HTMLElement, existing?: LibraryItem): Promise<vo
       ? h('button', {
           class: 'btn ghost',
           onclick: async () => {
-            if (!confirm('Видалити запис?')) return;
+            if (!confirm(isReadyId(existing.id) ? 'Повернути готовий запис як був?' : 'Видалити запис?')) return;
             await deleteLibraryItem(existing.id);
             location.hash = '#/library';
           },
-        }, 'Видалити')
+        }, isReadyId(existing.id) ? 'Скинути зміни' : 'Видалити')
       : null,
   );
 }
