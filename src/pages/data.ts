@@ -36,7 +36,8 @@ export async function renderData(root: HTMLElement): Promise<void> {
       try {
         const parsed = validateExport(JSON.parse(await file.text()));
         const n = parsed.sessions.length;
-        if (!confirm(`У файлі ${n} записів блоків. Замінити ними всі поточні дані на цьому пристрої?`)) return;
+        const e = parsed.errors?.length ?? 0;
+        if (!confirm(`У файлі ${n} записів блоків і ${e} помилок у журналі. Замінити ними всі поточні дані на цьому пристрої?`)) return;
         await importAll(parsed);
         await loadTimer();
         toast('Дані відновлено з файлу');
