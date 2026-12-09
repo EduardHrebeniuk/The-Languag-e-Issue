@@ -2,6 +2,7 @@
 import { FORMULA, SLOT_NAMES, parseTiles, sentenceText, type ParsedSentence, type Slot } from '../logic/grammar.ts';
 import { canSpeak, speak } from '../speech.ts';
 import { h } from '../ui.ts';
+import { icon } from '../icons.ts';
 
 export function tile(slot: Slot, text: string, tag: 'span' | 'button' = 'span', attrs: Record<string, unknown> = {}): HTMLElement {
   return h(tag, { class: `tile s-${slot}`, title: SLOT_NAMES[slot], ...attrs }, text);
@@ -29,5 +30,5 @@ export function formulaLegend(withAux = true): HTMLElement {
 export function speakButton(text: string | ParsedSentence): HTMLElement | null {
   if (!canSpeak()) return null;
   const t = typeof text === 'string' ? text : sentenceText(text);
-  return h('button', { class: 'icon-btn speak', type: 'button', 'aria-label': 'Послухати', title: 'Послухати', onclick: () => speak(t) }, '🔊');
+  return h('button', { class: 'icon-btn speak', type: 'button', 'aria-label': 'Послухати', title: 'Послухати', onclick: () => speak(t) }, icon('speak'));
 }

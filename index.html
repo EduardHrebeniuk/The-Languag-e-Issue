@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>English Path</title>
     <meta name="description" content="Особистий застосунок для вивчення англійської: 2 × 15 хвилин на день." />
-    <meta name="theme-color" content="#2f6f68" />
+    <meta name="theme-color" content="#425175" />
+    <link rel="preload" href="./fonts/caveat-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
@@ -15,10 +16,10 @@
   <body>
     <main id="app" class="page"></main>
     <nav class="nav" aria-label="Розділи">
-      <a href="#/today" data-route="today"><span aria-hidden="true">☀️</span>Сьогодні</a>
-      <a href="#/grammar" data-route="grammar"><span aria-hidden="true">🧩</span>Каркас</a>
-      <a href="#/resources" data-route="resources"><span aria-hidden="true">📚</span>Ресурси</a>
-      <a href="#/data" data-route="data"><span aria-hidden="true">💾</span>Дані</a>
+      <a href="#/today" data-route="today"><span class="nav-ico" data-icon="today"></span><span class="nav-label">Сьогодні</span></a>
+      <a href="#/grammar" data-route="grammar"><span class="nav-ico" data-icon="grammar"></span><span class="nav-label">Каркас</span></a>
+      <a href="#/resources" data-route="resources"><span class="nav-ico" data-icon="resources"></span><span class="nav-label">Ресурси</span></a>
+      <a href="#/data" data-route="data"><span class="nav-ico" data-icon="data"></span><span class="nav-label">Дані</span></a>
     </nav>
     <script type="module" src="/src/main.ts"></script>
   </body>

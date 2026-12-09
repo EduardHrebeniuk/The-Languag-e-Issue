@@ -27,6 +27,7 @@ import {
 } from '../timer.ts';
 import type { Block, DayKind, Session, SessionType, Stage } from '../types.ts';
 import { fill, h, toast } from '../ui.ts';
+import { icon } from '../icons.ts';
 import { topicByWeek } from '../data/grammar.ts';
 
 const WEEKDAY = new Intl.DateTimeFormat('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -69,7 +70,7 @@ export async function renderToday(root: HTMLElement): Promise<void> {
   // --- Квиток / стан дня ---
   const ticket = st.ticket
     ? h('div', { class: 'card ticket' },
-        h('div', { class: 'ticket-icon', 'aria-hidden': 'true' }, '🎟'),
+        h('div', { class: 'ticket-icon' }, icon('ticket')),
         h('div', {},
           h('strong', {}, 'Квиток на гру отримано'),
           h('div', { class: 'muted' }, st.planDone ? 'План дня виконано. Далі — тільки за бажанням.' : 'День уже зараховано.'),
@@ -80,7 +81,7 @@ export async function renderToday(root: HTMLElement): Promise<void> {
   // --- Блоки плану ---
   const blockRow = (b: 1 | 2, done: boolean) =>
     h('li', { class: `block ${done ? 'done' : ''}` },
-      h('span', { class: 'check', 'aria-hidden': 'true' }, done ? '✓' : String(b)),
+      h('span', { class: 'check', 'aria-hidden': 'true' }, done ? icon('check') : String(b)),
       h('div', {},
         h('div', { class: 'block-title' }, `${blockLabel(b)}: ${plan[b].title}`),
         h('div', { class: 'muted' }, plan[b].hint),
@@ -109,14 +110,14 @@ export async function renderToday(root: HTMLElement): Promise<void> {
                 await deleteSession(s.id);
                 rerender();
               },
-            }, '×'),
+            }, icon('close')),
           ),
         ),
       )
     : null;
 
   // --- Накопичене ---
-  const stats = h('section', { class: 'card' },
+  const stats = h('section', { class: 'card panel' },
     h('h2', {}, 'Накопичено'),
     h('dl', { class: 'stats' },
       stat('Усього часу', formatMinutes(all.totalMinutes)),
@@ -142,7 +143,7 @@ export async function renderToday(root: HTMLElement): Promise<void> {
     blocks,
     stage >= 1 && topic
       ? h('a', { class: 'card link-card', href: `#/grammar/${topic.week}` },
-          h('span', { 'aria-hidden': 'true' }, '🧩'),
+          h('span', { class: 'link-ico' }, icon('grammar')),
           h('span', {}, h('span', { class: 'muted small' }, 'Граматика тижня (сесія ≈7 хв)'), h('br'), topic.title),
         )
       : null,
