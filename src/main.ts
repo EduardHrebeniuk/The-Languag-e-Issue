@@ -6,6 +6,7 @@ import { renderGrammar } from './pages/grammar.ts';
 import { renderResources } from './pages/resources.ts';
 import { renderToday, tickToday } from './pages/today.ts';
 import { checkTimer, loadTimer, timerState } from './timer.ts';
+import { icon, isIconName } from './icons.ts';
 import { toast } from './ui.ts';
 
 const root = document.getElementById('app')!;
@@ -47,7 +48,16 @@ async function tick(): Promise<void> {
   }
 }
 
+/** Малює іконки в нижній панелі: <span data-icon="today"> → SVG. */
+function drawNavIcons(): void {
+  document.querySelectorAll<HTMLElement>('[data-icon]').forEach((el) => {
+    const name = el.dataset.icon ?? '';
+    if (isIconName(name) && !el.firstChild) el.append(icon(name));
+  });
+}
+
 async function start(): Promise<void> {
+  drawNavIcons();
   await loadTimer();
   await render();
   window.addEventListener('hashchange', () => void render());
