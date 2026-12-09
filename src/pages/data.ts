@@ -5,10 +5,20 @@ import { STAGE_NAMES } from '../logic/plan.ts';
 import { loadTimer } from '../timer.ts';
 import type { Stage } from '../types.ts';
 import { fill, h, toast } from '../ui.ts';
+import { getLrpg, markDirty, saveLrpg, syncLrpg, type LrpgStatus } from '../lrpg-sync.ts';
+import type { Device } from '../logic/lrpg.ts';
 
 export async function renderData(root: HTMLElement): Promise<void> {
   const stage: Stage = (await getMeta<Stage>('stage')) ?? 0;
   const lastExport = await getMeta<string>('lastExport');
+  const lrpg = await getLrpg();
+  const lrpgStatus = await getMeta<LrpgStatus>('lrpgStatus');
+  const token = h('input', { class: 'input', type: 'password', autocomplete: 'off', placeholder: lrpg?.token ? 'збережено — встав новий, щоб замінити' : 'github_pat_…' }) as HTMLInputElement;
+  const repo = h('input', { class: 'input', value: lrpg ? `${lrpg.owner}/${lrpg.repo}` : 'EduardHrebeniuk/life-rpg-data' }) as HTMLInputElement;
+  const device = h('select', { class: 'input' },
+    h('option', { value: 'phone', selected: lrpg?.device !== 'pc' }, 'Телефон'),
+    h('option', { value: 'pc', selected: lrpg?.device === 'pc' }, 'ПК'),
+  ) as HTMLSelectElement;
 
   const stageSelect = h('select', {
     class: 'input',
@@ -39,6 +49,7 @@ export async function renderData(root: HTMLElement): Promise<void> {
         const e = parsed.errors?.length ?? 0;
         if (!confirm(`У файлі ${n} записів блоків і ${e} помилок у журналі. Замінити ними всі поточні дані на цьому пристрої?`)) return;
         await importAll(parsed);
+        void markDirty();
         await loadTimer();
         toast('Дані відновлено з файлу');
         void renderData(root);
@@ -65,6 +76,27 @@ export async function renderData(root: HTMLElement): Promise<void> {
       ),
       fileInput,
       h('p', { class: 'muted small' }, lastExport ? `Остання копія: ${new Date(lastExport).toLocaleString('uk-UA')}` : 'Копію ще не зберігали.'),
+    ),
+    h('section', { class: 'card' },
+      h('h2', {}, 'Life RPG'),
+      h('p', {}, 'Після кожного блоку заняття самі передаються в Life RPG через твій приватний репозиторій GitHub.'),
+      h('label', { class: 'small', style: 'display:block;margin-top:.5rem' }, 'Токен GitHub (доступ лише до цього репозиторію, Contents: read and write)', token),
+      h('label', { class: 'small', style: 'display:block;margin-top:.5rem' }, 'Репозиторій', repo),
+      h('label', { class: 'small', style: 'display:block;margin-top:.5rem' }, 'Цей пристрій', device),
+      h('div', { class: 'row' },
+        h('button', {
+          class: 'btn primary',
+          onclick: async () => {
+            const [owner, name] = repo.value.trim().split('/');
+            const t = token.value.trim() || lrpg?.token;
+            if (!owner || !name || !t) return toast('Потрібні токен і репозиторій у вигляді власник/назва');
+            await saveLrpg({ token: t, owner, repo: name, device: device.value as Device });
+            await syncLrpg();
+            void renderData(root);
+          },
+        }, 'Зберегти й передати'),
+      ),
+      h('p', { class: 'muted small' }, lrpgStatus ? `${lrpgStatus.text} · ${new Date(lrpgStatus.at).toLocaleString('uk-UA')}` : 'Ще не передавали.'),
     ),
     h('section', { class: 'card soft small' },
       h('p', {}, 'Без сповіщень, без стріків, без боргу. Пропущене не переноситься.'),

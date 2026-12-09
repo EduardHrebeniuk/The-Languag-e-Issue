@@ -1,6 +1,7 @@
 // Вхідна точка: перемикання сторінок, таймер, офлайн-режим.
 import './style.css';
-import { askPersistentStorage, setOnBlocked } from './db.ts';
+import { askPersistentStorage, setOnBlocked, setOnSessionsChanged } from './db.ts';
+import { markDirty, syncLrpg } from './lrpg-sync.ts';
 import { renderData } from './pages/data.ts';
 import { renderGrammar } from './pages/grammar.ts';
 import { renderWords } from './pages/words.ts';
@@ -107,6 +108,9 @@ async function start(): Promise<void> {
     if (document.visibilityState === 'visible') void tick().then(() => (currentRoute() === 'today' ? render() : undefined));
   });
   void askPersistentStorage();
+  setOnSessionsChanged(() => void markDirty());
+  void syncLrpg();
+  window.addEventListener('online', () => void syncLrpg());
   // Завантажити модуль повторів заздалегідь, щоб він потрапив у кеш для офлайну.
   setTimeout(() => void scheduler(), 3000);
 }

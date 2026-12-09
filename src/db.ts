@@ -105,11 +105,20 @@ export async function sessionsOn(date: string): Promise<Session[]> {
 }
 
 export async function addSession(s: Session): Promise<void> {
-  await wrap((await store('sessions', 'readwrite')).put(s));
+  await wrap((await store('sessions', 'readwrite')).put({ at: new Date().toISOString(), ...s }));
+  onSessions?.();
 }
 
 export async function deleteSession(id: string): Promise<void> {
   await wrap((await store('sessions', 'readwrite')).delete(id));
+  onSessions?.();
+}
+
+let onSessions: (() => void) | undefined;
+
+/** Блоки змінились — передати їх у Life RPG. */
+export function setOnSessionsChanged(fn: () => void): void {
+  onSessions = fn;
 }
 
 // ---- Тип дня ----
@@ -252,7 +261,9 @@ async function allMeta(): Promise<Record<string, unknown>> {
   const st2 = await store('meta');
   const values = await wrap(st2.getAll());
   const out: Record<string, unknown> = {};
-  keys.forEach((k, i) => (out[k] = values[i]));
+  keys.forEach((k, i) => {
+    if (!k.startsWith('lrpg')) out[k] = values[i];
+  });
   return out;
 }
 
@@ -316,6 +327,7 @@ export function validateExport(data: unknown): ExportFile {
 
 /** Замінює всі дані вмістом файлу (одна транзакція: або все, або нічого). */
 export async function importAll(file: ExportFile): Promise<void> {
+  const keep = await Promise.all(LRPG_KEYS.map(async (k) => [k, await getMeta(k)] as const));
   const db = await open();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction([...LIST_STORES, 'meta'], 'readwrite');
@@ -326,12 +338,17 @@ export async function importAll(file: ExportFile): Promise<void> {
     }
     const meta = tx.objectStore('meta');
     meta.clear();
-    Object.entries(file.meta).forEach(([k, v]) => meta.put(v, k));
+    Object.entries(file.meta).forEach(([k, v]) => {
+      if (!k.startsWith('lrpg')) meta.put(v, k);
+    });
+    keep.forEach(([k, v]) => v !== undefined && meta.put(v, k));
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
   });
 }
+
+const LRPG_KEYS = ['lrpg', 'lrpgSha', 'lrpgStatus'];
 
 /** Просимо браузер не видаляти дані, коли мало місця. */
 export async function askPersistentStorage(): Promise<void> {

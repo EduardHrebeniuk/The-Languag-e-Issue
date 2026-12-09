@@ -20,6 +20,8 @@ export interface Session {
   type: SessionType;
   minutes: number;
   source?: string; // назва відео / тексту
+  /** Коли записано (ISO) — для Life RPG, де доба закінчується о 5:00. */
+  at?: string;
 }
 
 /** Вибір «звичайний / мінімальний» на конкретний день. */
