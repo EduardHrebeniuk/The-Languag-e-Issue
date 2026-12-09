@@ -2,6 +2,8 @@
 import { allCards, allTexts, allWordStatuses, deleteText, getText, newId, putText, putWordStatus, putWordStatuses } from '../db.ts';
 import { coverage, sentenceOf, statusOf, stripSubtitles, tokenize, wordKey, type Token } from '../logic/reader.ts';
 import { cardStatus } from '../logic/srs.ts';
+import { isReadyId, readingMinutes, readyReaderId, readyToReaderText, shortSource, sortReady, type ReadyData, type ReadyText } from '../logic/ready-texts.ts';
+import type { Level } from '../types.ts';
 import { speak, canSpeak } from '../speech.ts';
 import type { ReaderText, WordState } from '../types.ts';
 import { fill, h, toast } from '../ui.ts';
@@ -47,19 +49,92 @@ export async function loadStatuses(): Promise<Map<string, WordState>> {
   return map;
 }
 
-/** Маршрути: #/reader, #/reader/new, #/reader/<id> */
+let readyData: Promise<ReadyData> | null = null;
+
+/** Готові тексти: файл завантажуємо один раз, далі він лежить у кеші service worker (працює офлайн). */
+export function loadReady(): Promise<ReadyData> {
+  readyData ??= (async () => {
+    const res = await fetch('./data/texts/ready.json');
+    if (!res.ok) throw new Error(`Готові тексти: ${res.status}`);
+    return (await res.json()) as ReadyData;
+  })();
+  readyData.catch(() => (readyData = null));
+  return readyData;
+}
+
+/** Маршрути: #/reader, #/reader/new, #/reader/<id>. Id «ready-…» — готовий текст: при першому відкритті кладемо його в Читалку. */
 export async function renderReader(root: HTMLElement, parts: string[]): Promise<void> {
   const [a] = parts;
   if (a === 'new') return renderNew(root);
   if (a) {
-    const t = await getText(a);
+    let t = await getText(a);
+    if (!t && isReadyId(a)) {
+      const r = (await loadReady().catch(() => null))?.texts.find((x) => readyReaderId(x) === a);
+      if (r) {
+        t = readyToReaderText(r, new Date().toISOString());
+        await putText(t);
+      }
+    }
     if (t) return renderText(root, t);
   }
   return renderList(root);
 }
 
+let readyLevel: Level | 'all' = 'all';
+let readySource: 'all' | 'VOA' | 'StoryWeaver' = 'all';
+let readyShown = 8;
+
+/** Блок «Готові тексти» під списком своїх текстів. */
+function readySection(data: ReadyData | null, opened: Map<string, ReaderText>, rerender: () => void): HTMLElement {
+  if (!data) return h('p', { class: 'muted small' }, 'Готові тексти не завантажилися. Перевір інтернет і відкрий сторінку ще раз.');
+  const chip = (label: string, on: boolean, onclick: () => void) =>
+    h('button', { class: `chip ${on ? 'on' : ''}`, 'aria-pressed': on, onclick }, label);
+  // Уроки VOA йдуть один за одним — їх показуємо за номером уроку.
+  const sorted = readySource === 'VOA' ? [...data.texts].sort((a, b) => (a.lesson ?? 0) - (b.lesson ?? 0)) : sortReady(data.texts);
+  const list = sorted.filter(
+    (r) => (readyLevel === 'all' || r.level === readyLevel) && (readySource === 'all' || shortSource(r) === readySource),
+  );
+  const item = (r: ReadyText) => {
+    const mine = opened.get(readyReaderId(r));
+    const status = mine?.readAt ? `Прочитано · знайомо ${mine.coverage ?? '?'}%` : mine?.coverage !== undefined ? `Відкривав · знайомо ${mine.coverage}%` : '';
+    return h('li', {},
+      h('a', { class: 'word-item', href: `#/reader/${readyReaderId(r)}` },
+        h('span', { class: 'resource-head' }, h('strong', {}, r.title), h('span', { class: 'tag' }, r.level)),
+        h('span', { class: 'muted small' }, r.body.slice(0, 80).replace(/\s+/g, ' '), '…'),
+        h('span', { class: 'muted tiny' },
+          `${shortSource(r)} · ${readingMinutes(r.words)} хв · частих слів ${Math.round(r.ngsl1k)}%`,
+          status ? ` · ${status}` : '',
+        ),
+      ),
+    );
+  };
+  return h('section', { class: 'ready-texts' },
+    h('h2', {}, 'Готові тексти'),
+    h('p', { class: 'muted small' },
+      'Уроки VOA Let’s Learn English і дитячі історії StoryWeaver. Рівень — приблизний: скільки слів із 1000 найчастіших. Для тебе зараз — A1 і A2.',
+    ),
+    h('div', { class: 'chips', role: 'group', 'aria-label': 'Рівень' },
+      chip('Усі рівні', readyLevel === 'all', () => { readyLevel = 'all'; rerender(); }),
+      ...(['A1', 'A2', 'B1'] as Level[]).map((l) => chip(l, readyLevel === l, () => { readyLevel = l; readyShown = 8; rerender(); })),
+    ),
+    h('div', { class: 'chips', role: 'group', 'aria-label': 'Джерело' },
+      chip('Усі джерела', readySource === 'all', () => { readySource = 'all'; rerender(); }),
+      chip('Розмови VOA', readySource === 'VOA', () => { readySource = 'VOA'; readyShown = 8; rerender(); }),
+      chip('Історії StoryWeaver', readySource === 'StoryWeaver', () => { readySource = 'StoryWeaver'; readyShown = 8; rerender(); }),
+    ),
+    h('ul', { class: 'word-list' }, ...list.slice(0, readyShown).map(item)),
+    list.length > readyShown
+      ? h('button', { class: 'btn wide', onclick: () => { readyShown += 12; rerender(); } }, `Показати ще (${list.length - readyShown})`)
+      : null,
+  );
+}
+
 async function renderList(root: HTMLElement): Promise<void> {
-  const texts = (await allTexts()).sort((x, y) => (x.createdAt < y.createdAt ? 1 : -1));
+  const all = await allTexts();
+  const opened = new Map(all.map((t) => [t.id, t]));
+  // «Мої тексти» — власні й ті готові, які вже відкривав.
+  const texts = all.sort((x, y) => (x.createdAt < y.createdAt ? 1 : -1));
+  const ready = await loadReady().catch(() => null);
   fill(root,
     h('header', { class: 'page-head' },
       h('h1', {}, 'Читалка'),
@@ -78,7 +153,8 @@ async function renderList(root: HTMLElement): Promise<void> {
             ),
           ),
         )
-      : h('p', { class: 'muted' }, 'Текстів поки немає. Тексти VOA Learning English і StoryWeaver можна брати вільно — посилання на «Ресурсах».'),
+      : h('p', { class: 'muted' }, 'Своїх текстів поки немає. Почни з готового нижче або встав свій.'),
+    readySection(ready, opened, () => void renderList(root)),
   );
 }
 

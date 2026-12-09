@@ -3,7 +3,7 @@
 // Блок 2: відео або текст → міні-тест на слова дня.
 // Бонус: картки → міні-тест.
 // Крок уроку зберігається, тому можна піти в Читалку чи закрити застосунок і повернутися.
-import { allCards, allErrors, allLibrary, allReviews, getMeta, setMeta } from '../db.ts';
+import { allCards, allErrors, allLibrary, allReviews, allTexts, getMeta, setMeta } from '../db.ts';
 import { topicByWeek } from '../data/grammar.ts';
 import { BLOCK_MINUTES, dateKey, formatClock } from '../logic/day.ts';
 import { errorsToRepeat } from '../logic/grammar.ts';
@@ -29,6 +29,8 @@ import { ensureDeckCards, getLimits, loadDecks } from './words.ts';
 import { quizMode } from '../logic/exercise.ts';
 import { levelForm } from './level-ui.ts';
 import { lessonSteps, type StepId } from '../logic/lesson-plan.ts';
+import { readyReaderId } from '../logic/ready-texts.ts';
+import { loadReady } from './reader.ts';
 
 export interface LessonState {
   date: string;
@@ -299,6 +301,10 @@ async function stepInput(root: HTMLElement, body: HTMLElement, l: LessonState, s
     return;
   }
   const plan = PLAN[stage][2];
+  // Наступний урок VOA, який ще не позначено «Прочитав»: текст у Читалці + аудіо на сайті VOA.
+  const [ready, texts] = await Promise.all([loadReady().catch(() => null), allTexts()]);
+  const readIds = new Set(texts.filter((t) => t.readAt).map((t) => t.id));
+  const nextVoa = stage <= 2 ? ready?.texts.find((r) => r.lesson && !readIds.has(readyReaderId(r))) : undefined;
   const items = (await allLibrary())
     .filter((i) => i.url && i.liked !== false)
     .sort((a, b) => Number(b.liked === true) - Number(a.liked === true) || ((a.createdAt ?? '') < (b.createdAt ?? '') ? 1 : -1))
@@ -315,9 +321,18 @@ async function stepInput(root: HTMLElement, body: HTMLElement, l: LessonState, s
     h('section', { class: 'card' },
       h('h2', {}, plan.title),
       h('p', {}, plan.hint),
-      stage <= 2
-        ? h('a', { class: 'btn wide', href: 'https://learningenglish.voanews.com/p/5644.html', target: '_blank', rel: 'noopener' }, "VOA: Let's Learn English")
-        : null,
+      nextVoa
+        ? h('div', { class: 'card soft' },
+            h('strong', {}, nextVoa.title),
+            h('p', { class: 'muted small' }, 'Спершу послухай розмову на сайті VOA, потім прочитай її в Читалці й познач нові слова.'),
+            h('div', { class: 'row' },
+              h('a', { class: 'btn', href: nextVoa.sourceUrl, target: '_blank', rel: 'noopener', onclick: () => setPendingSource(nextVoa.title) }, 'Слухати (VOA)'),
+              h('a', { class: 'btn primary', href: `#/reader/${readyReaderId(nextVoa)}`, onclick: () => setPendingSource(nextVoa.title) }, 'Читати'),
+            ),
+          )
+        : stage <= 2
+          ? h('a', { class: 'btn wide', href: 'https://learningenglish.voanews.com/p/5644.html', target: '_blank', rel: 'noopener' }, "VOA: Let's Learn English")
+          : null,
       ...items.map((i) => h('a', { class: 'btn wide', href: i.url!, target: '_blank', rel: 'noopener' }, i.title)),
       h('div', { class: 'row' },
         h('a', { class: 'btn small', href: '#/reader' }, 'Читалка'),
