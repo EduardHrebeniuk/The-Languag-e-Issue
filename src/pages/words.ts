@@ -1,27 +1,24 @@
 // «Словник»: огляд, повтори (FSRS), додавання й редагування карток, імпорт з Anki.
-import { allCards, allReviews, deleteCard, getCard, getMeta, newId, putCard, putCards, saveReview, setMeta } from '../db.ts';
+import { allCards, allReviews, deleteCard, getCard, getMeta, newId, putCard, putCards, setMeta } from '../db.ts';
 import { cleanField, clozeAnswer, parseDelimited, type ParsedTable } from '../logic/anki.ts';
 import { dateKey } from '../logic/day.ts';
 import {
   DEFAULT_LIMITS,
-  GRADE_NAMES,
   KIND_NAMES,
-  applyGrade,
   buildQueue,
   cardStatus,
   containsWord,
   isNew,
   newFsrsState,
-  previewIntervals,
   recallRate,
-  type Grade,
   type Limits,
 } from '../logic/srs.ts';
 import type { Card, CardKind, DeckId, Review } from '../types.ts';
 import { DECK_NAMES, DEFAULT_DECK_SETTINGS, deckProgress, itemToCard, planTopUp, type DeckData, type DeckSettings } from '../logic/decks.ts';
 import { fill, h, toast } from '../ui.ts';
 import { icon } from '../icons.ts';
-import { cardBack, cardFront, highlighted, searchImages, sourceLine } from './card-ui.ts';
+import { highlighted, searchImages, sourceLine } from './card-ui.ts';
+import { makePools, runCards } from './active-card.ts';
 import { takeCardDraft } from './reader.ts';
 
 export async function getLimits(): Promise<Limits> {
@@ -33,7 +30,7 @@ export async function getLimits(): Promise<Limits> {
 let deckData: Promise<DeckData> | null = null;
 
 /** Завантажує колоди один раз (файли потім лежать у кеші service worker — працюють без інтернету). */
-function loadDecks(): Promise<DeckData> {
+export function loadDecks(): Promise<DeckData> {
   deckData ??= (async () => {
     const get = async (name: string) => {
       const res = await fetch(`./data/decks/${name}.json`);
@@ -225,70 +222,14 @@ async function renderReview(root: HTMLElement, filter?: ReviewFilter): Promise<v
     queue.push(...due.splice(0, 3));
     if (fresh.length) queue.push(fresh.shift()!);
   }
-  let done = 0;
-  let again = 0;
+  const pools = makePools(allList, await loadDecks().catch(() => null));
 
-  const show = async () => {
-    const card = queue.shift();
-    if (!card) return finish();
-    const intervals = await previewIntervals(card);
-    const answerArea = h('div', { class: 'feedback' });
-    const typed = card.kind === 'cloze'
-      ? (h('input', { class: 'input', type: 'text', lang: 'en', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'Впиши слово (необов’язково)', 'aria-label': 'Пропущене слово' }) as HTMLInputElement)
-      : null;
-    const reveal = h('button', { class: 'btn primary wide' }, 'Показати відповідь') as HTMLButtonElement;
-
-    const grade = async (g: Grade) => {
-      const res = await applyGrade(card, g);
-      await saveReview(res.card, res.review);
-      done++;
-      if (g === 1) again++;
-      // Якщо картку треба показати ще раз за кілька хвилин — ставимо в кінець черги.
-      if (new Date(res.card.due).getTime() - Date.now() < 20 * 60000) queue.push(res.card);
-      void show();
-      window.scrollTo(0, 0);
-    };
-
-    reveal.onclick = () => {
-      reveal.remove();
-      if (typed) typed.disabled = true;
-      const guess = typed?.value.trim().toLowerCase();
-      fill(answerArea,
-        guess ? h('p', { class: 'small' }, guess === card.front.toLowerCase() ? 'Вписано правильно ✓' : `Ти вписав: ${typed!.value.trim()}`) : null,
-        h('section', { class: 'card' }, cardBack(card)),
-        h('div', { class: 'grades', role: 'group', 'aria-label': 'Наскільки легко згадав' },
-          ...([1, 2, 3, 4] as Grade[]).map((g) =>
-            h('button', { class: `btn grade g${g} ${g === 3 ? 'primary' : ''}`, onclick: () => void grade(g) },
-              h('span', {}, GRADE_NAMES[g]),
-              h('span', { class: 'muted tiny' }, intervals[g]),
-            ),
-          ),
-        ),
-      );
-    };
-    typed?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') reveal.click();
-    });
-
-    fill(root,
-      h('header', { class: 'drill-head' },
-        h('a', { class: 'muted small', href: '#/words' }, '← Словник'),
-        h('div', { class: 'muted small' }, filter ? `${FILTER_NAMES[filter]} · ` : '', `Зроблено: ${done} · у черзі: ${queue.length + 1}`),
-      ),
-      h('section', { class: 'card' }, h('div', { class: 'tag' }, KIND_NAMES[card.kind]), cardFront(card)),
-      typed,
-      reveal,
-      answerArea,
-      h('a', { class: 'link-btn', href: '#/words' }, 'Досить на сьогодні'),
-    );
-  };
-
-  const finish = () => {
+  const finish = (r: { done: number; again: number }) => {
     fill(root,
       h('section', { class: 'card done-card' },
-        h('div', { class: 'done-icon' }, icon(done ? 'check' : 'sprout')),
-        h('h1', {}, done ? 'Повтор завершено' : 'На сьогодні карток немає'),
-        done ? h('p', {}, `Відповідей: ${done}. «Знову»: ${again}.`) : null,
+        h('div', { class: 'done-icon' }, icon(r.done ? 'check' : 'sprout')),
+        h('h1', {}, r.done ? 'Повтор завершено' : 'На сьогодні карток немає'),
+        r.done ? h('p', {}, `Відповідей: ${r.done}. Повернуться скоро: ${r.again}.`) : null,
         q.waiting ? h('p', { class: 'muted small' }, `${q.waiting} карток почекають до завтра.`) : null,
       ),
       h('div', { class: 'row' },
@@ -298,7 +239,16 @@ async function renderReview(root: HTMLElement, filter?: ReviewFilter): Promise<v
     );
   };
 
-  await show();
+  runCards(root, {
+    queue,
+    pools,
+    header: (done, left) =>
+      h('header', { class: 'drill-head' },
+        h('a', { class: 'muted small', href: '#/words' }, '← Словник'),
+        h('div', { class: 'muted small' }, filter ? `${FILTER_NAMES[filter]} · ` : '', `Зроблено: ${done} · у черзі: ${left}`),
+      ),
+    onFinish: finish,
+  });
 }
 
 // ---- Додавання й редагування ----

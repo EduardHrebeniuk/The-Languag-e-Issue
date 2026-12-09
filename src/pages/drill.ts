@@ -57,6 +57,8 @@ interface RunState {
   total: number;
   newErrors: number;
   session?: SessionNo;
+  /** Сесія всередині уроку: замість свого підсумку — передати результат уроку. */
+  onDone?: (r: { ok: number; total: number }) => void;
 }
 
 /** Будує список кроків для сесії. */
@@ -87,18 +89,19 @@ export async function buildSteps(topic: Topic, n: SessionNo): Promise<Step[]> {
   return [...translations, ...repeats];
 }
 
-export async function startTopicSession(root: HTMLElement, week: number, n: SessionNo): Promise<void> {
+export async function startTopicSession(root: HTMLElement, week: number, n: SessionNo, onDone?: RunState['onDone']): Promise<void> {
   const topic = topicByWeek(week);
   if (!topic) {
-    location.hash = '#/grammar';
+    if (onDone) onDone({ ok: 0, total: 0 });
+    else location.hash = '#/grammar';
     return;
   }
-  run(root, { week, topic, steps: await buildSteps(topic, n), i: 0, ok: 0, total: 0, newErrors: 0, session: n });
+  run(root, { week, topic, steps: await buildSteps(topic, n), i: 0, ok: 0, total: 0, newErrors: 0, session: n, onDone });
 }
 
-export async function startRepeat(root: HTMLElement): Promise<void> {
-  const steps = errorsToRepeat(await allErrors(), 10).map((e): Step => ({ kind: 'repeat', e }));
-  run(root, { week: 0, steps, i: 0, ok: 0, total: 0, newErrors: 0 });
+export async function startRepeat(root: HTMLElement, onDone?: RunState['onDone'], limit = 10): Promise<void> {
+  const steps = errorsToRepeat(await allErrors(), limit).map((e): Step => ({ kind: 'repeat', e }));
+  run(root, { week: 0, steps, i: 0, ok: 0, total: 0, newErrors: 0, onDone });
 }
 
 // ---- Виконання ----
@@ -120,14 +123,16 @@ function run(root: HTMLElement, st: RunState): void {
 
   fill(root,
     h('header', { class: 'drill-head' },
-      h('a', { class: 'muted small', href: back }, '← ', st.topic ? `Тема: ${st.topic.title}` : 'Журнал помилок'),
+      st.onDone
+        ? h('div', { class: 'muted small' }, 'Каркас речення · ', st.topic ? st.topic.title : 'повтор помилок')
+        : h('a', { class: 'muted small', href: back }, '← ', st.topic ? `Тема: ${st.topic.title}` : 'Журнал помилок'),
       h('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': st.steps.length, 'aria-valuenow': st.i },
         h('span', { style: `width:${pct}%` }),
       ),
       h('div', { class: 'muted small' }, `${st.i + 1} з ${st.steps.length}`),
     ),
     body,
-    h('button', { class: 'link-btn', onclick: () => void finish(root, st) }, 'Досить на сьогодні — завершити'),
+    h('button', { class: 'link-btn', onclick: () => void finish(root, st) }, st.onDone ? 'Завершити Каркас і йти далі' : 'Досить на сьогодні — завершити'),
   );
 
   if (step.kind === 'rule') renderRule(body, step.topic, next);
@@ -413,6 +418,10 @@ async function finish(root: HTMLElement, st: RunState): Promise<void> {
     const w = (done[st.week] ??= {});
     w[st.session] = (w[st.session] ?? 0) + 1;
     await setMeta('grammarDone', done);
+  }
+  if (st.onDone) {
+    st.onDone({ ok: st.ok, total: st.total });
+    return;
   }
   const back = st.topic ? `#/grammar/${st.week}` : '#/grammar/errors';
   const empty = st.steps.length === 0;
